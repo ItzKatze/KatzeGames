@@ -4,6 +4,7 @@ import gg.itzkatze.katze.KatzeGames;
 import gg.itzkatze.katze.game.entry.GameEntryService;
 import gg.itzkatze.katze.event.PlayerTeamJoinEvent;
 import gg.itzkatze.katze.event.PlayerTeamLeaveEvent;
+import gg.itzkatze.katze.mobarmy.gui.BackpackGUI;
 import gg.itzkatze.katze.text.TextArg;
 import gg.itzkatze.katze.util.StringUtility;
 import net.kyori.adventure.text.Component;

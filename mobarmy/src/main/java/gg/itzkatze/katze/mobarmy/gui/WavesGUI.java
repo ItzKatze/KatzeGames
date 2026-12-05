@@ -1,5 +1,7 @@
-package gg.itzkatze.katze.mobarmy;
+package gg.itzkatze.katze.mobarmy.gui;
 
+import gg.itzkatze.katze.mobarmy.MobArmyGame;
+import gg.itzkatze.katze.mobarmy.MobArmyMatch;
 import gg.itzkatze.katze.player.KatzePlayer;
 import gg.itzkatze.katze.text.TextArg;
 import net.kyori.adventure.text.Component;
@@ -7,9 +9,9 @@ import org.bukkit.Material;
 
 import java.util.List;
 
-final class WavesGUI extends MobArmyMenu {
+public final class WavesGUI extends MobArmyMenu {
 
-    WavesGUI(MobArmyGame game, MobArmyMatch.Side side) {super(game, side, "waves", 9);}
+    public WavesGUI(MobArmyGame game, MobArmyMatch.Side side) {super(game, side, "waves", 9);}
 
     @Override
     public void setItems(KatzePlayer viewer) {
@@ -23,8 +25,8 @@ final class WavesGUI extends MobArmyMenu {
         }
         set(MobArmyItems.button(
                 8, MobArmyItems.item(
-                        side.ready ? Material.LIME_WOOL : Material.RED_WOOL,
-                        Component.translatable(side.ready ? "katze.mobarmy.gui.ready_on" : "katze.mobarmy.gui.ready"), List.of()
+                        side.ready() ? Material.LIME_WOOL : Material.RED_WOOL,
+                        Component.translatable(side.ready() ? "katze.mobarmy.gui.ready_on" : "katze.mobarmy.gui.ready"), List.of()
                 ),
                 (event, player) -> {if (editing(player)) game.ready(side);}
         ));

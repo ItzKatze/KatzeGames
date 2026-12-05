@@ -19,10 +19,10 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-final class MobLimitTable {
+public final class MobLimitTable {
 
     static final MobLimitTable EMPTY = new MobLimitTable(Map.of());
-    static final int UNLIMITED = Integer.MAX_VALUE;
+    public static final int UNLIMITED = Integer.MAX_VALUE;
 
     private static final Logger logger = LoggerFactory.getLogger("KatzeGames/MobLimitTable");
     private static final Pattern KEY_BEFORE_COLON = Pattern.compile("(?i)[A-Z][A-Z0-9_]*\\s*:");
@@ -93,7 +93,7 @@ final class MobLimitTable {
 
     int cap(EntityType type) {return caps.getOrDefault(type, UNLIMITED);}
 
-    Map<EntityType, Integer> entries() {return Map.copyOf(caps);}
+    public Map<EntityType, Integer> entries() {return Map.copyOf(caps);}
 
     int size() {return caps.size();}
 

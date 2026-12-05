@@ -11,7 +11,7 @@ import org.jspecify.annotations.NonNull;
 
 import java.util.Locale;
 
-enum MobArmySettings implements Setting {
+public enum MobArmySettings implements Setting {
     STARTER_EQUIPMENT(OnOffState.ON),
     BACKPACK(OnOffState.ON),
     COLLECTION_DURATION(new Duration(90)),
@@ -34,9 +34,9 @@ enum MobArmySettings implements Setting {
     @Override
     public boolean shouldUpdateOnChange() {return false;}
 
-    record Duration(int minutes) implements ConfigurableSettingState {
+    public record Duration(int minutes) implements ConfigurableSettingState {
 
-        Duration {if (minutes < 1 || minutes > 1440) throw new IllegalArgumentException("Duration must be 1–1440 minutes");}
+        public Duration {if (minutes < 1 || minutes > 1440) throw new IllegalArgumentException("Duration must be 1–1440 minutes");}
 
         @Override
         public @NonNull String serialize() {return Integer.toString(minutes);}

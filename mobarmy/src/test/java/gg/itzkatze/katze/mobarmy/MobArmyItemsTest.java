@@ -1,5 +1,6 @@
 package gg.itzkatze.katze.mobarmy;
 
+import gg.itzkatze.katze.mobarmy.gui.MobArmyItems;
 import gg.itzkatze.katze.util.KatzeColor;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;

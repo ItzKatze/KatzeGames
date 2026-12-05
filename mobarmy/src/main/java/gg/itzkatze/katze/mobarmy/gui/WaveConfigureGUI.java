@@ -1,18 +1,21 @@
-package gg.itzkatze.katze.mobarmy;
+package gg.itzkatze.katze.mobarmy.gui;
 
+import gg.itzkatze.katze.mobarmy.MobArmyGame;
+import gg.itzkatze.katze.mobarmy.MobArmyMatch;
 import gg.itzkatze.katze.player.KatzePlayer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
-final class WaveConfigureGUI extends MobArmyMenu {
+public final class WaveConfigureGUI extends MobArmyMenu {
 
     final int wave;
     final int page;
 
-    WaveConfigureGUI(MobArmyGame game, MobArmyMatch.Side side, int wave, int page) {
+    public WaveConfigureGUI(MobArmyGame game, MobArmyMatch.Side side, int wave, int page) {
         super(game, side, wave < 0 ? "details" : "configure", 54);
         this.wave = wave;
         this.page = page;
@@ -28,10 +31,10 @@ final class WaveConfigureGUI extends MobArmyMenu {
                     else if (editing(player)) new WavesGUI(game, side).open(player);
                 }
         ));
-        var types = new ArrayList<>(side.mobsByType().entrySet());
+        ArrayList<Map.Entry<String, List<MobArmyMatch.CapturedMob>>> types = new ArrayList<>(side.mobsByType().entrySet());
         int start = page * 36;
         for (int i = start; i < Math.min(types.size(), start + 36); i++) {
-            var type = types.get(i);
+            Map.Entry<String, List<MobArmyMatch.CapturedMob>> type = types.get(i);
             set(MobArmyItems.button(
                     9 + i - start, MobArmyItems.mobItem(type.getValue(), wave, details), (event, player) -> {
                         if (!details && editing(player) && (event.isLeftClick() || event.isRightClick())) {
@@ -48,7 +51,7 @@ final class WaveConfigureGUI extends MobArmyMenu {
         set(MobArmyItems.button(
                 slot, MobArmyItems.item(Material.ARROW, Component.translatable(slot == 45 ? "spectatorMenu.previous_page" : "spectatorMenu.next_page"), List.of()),
                 (event, player) -> {
-                    if (wave < 0 && game.match != null && game.match.phase == MobArmyMatch.Phase.RESULTS || editing(player)) {
+                    if (game.phase() == MobArmyMatch.Phase.RESULTS || editing(player)) {
                         new WaveConfigureGUI(game, side, wave, next).open(player);
                     }
                 }

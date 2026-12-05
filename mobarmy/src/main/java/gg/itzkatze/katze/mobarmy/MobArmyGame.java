@@ -6,6 +6,9 @@ import gg.itzkatze.katze.challenges.ChallengeType;
 import gg.itzkatze.katze.game.GameTimer;
 import gg.itzkatze.katze.game.entry.GameEntryService;
 import gg.itzkatze.katze.game.SessionPersistence;
+import gg.itzkatze.katze.mobarmy.gui.BackpackGUI;
+import gg.itzkatze.katze.mobarmy.gui.MobArmyMenu;
+import gg.itzkatze.katze.mobarmy.gui.WavesGUI;
 import gg.itzkatze.katze.player.KatzePlayer;
 import gg.itzkatze.katze.results.ResultArchives;
 import gg.itzkatze.katze.replay.ReplayService;
@@ -56,7 +59,7 @@ import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
-final class MobArmyGame {
+public final class MobArmyGame {
 
     private static final String FILE = "mobarmy.json";
     private static final String LIMITS = "data/mobarmy-limits.yml";
@@ -139,9 +142,13 @@ final class MobArmyGame {
         return limitsEnabled ? cap : MobLimitTable.UNLIMITED;
     }
 
-    int mobCap(EntityType type) {return limit(limits, challenge.settings.isEnabled(MobArmySettings.MOB_LIMIT), type);}
+    public int mobCap(EntityType type) {return limit(limits, challenge.settings.isEnabled(MobArmySettings.MOB_LIMIT), type);}
 
-    MobLimitTable limits() {return limits;}
+    public MobLimitTable limits() {return limits;}
+
+    public int collected(MobArmyMatch.Side side, EntityType type) {return cap.count(side.id, type.name());}
+
+    public boolean settingEnabled(MobArmySettings setting) {return challenge.settings.isEnabled(setting);}
 
     private void reloadLimits() {limits = reload(limits, limitsFile().toPath());}
 
@@ -229,20 +236,22 @@ final class MobArmyGame {
         }
         dirty();
     }
-    MobArmyMatch.Side side(UUID uuid) {return match == null ? null : match.side(uuid);}
+    public MobArmyMatch.Side side(UUID uuid) {return match == null ? null : match.side(uuid);}
 
-    boolean combat() {return match != null && match.phase == MobArmyMatch.Phase.COMBAT;}
+    public MobArmyMatch.Phase phase() {return match == null ? null : match.phase;}
+
+    public boolean combat() {return match != null && match.phase == MobArmyMatch.Phase.COMBAT;}
 
     boolean protectedPhase() {return match != null && match.phase != MobArmyMatch.Phase.COLLECTION;}
 
-    boolean running() {return !failed && ChallengeManager.isGameStarted() && KatzeGames.getTimer().isRunning();}
+    public boolean running() {return !failed && ChallengeManager.isGameStarted() && KatzeGames.getTimer().isRunning();}
 
     boolean roof(Player player) {
         var side = side(player.getUniqueId());
         return side != null && (side.preparing || side.roofTicks.containsKey(player.getUniqueId()));
     }
 
-    boolean preparing(Player player) {
+    public boolean preparing(Player player) {
         var side = side(player.getUniqueId());
         return side != null && side.preparing;
     }
@@ -287,7 +296,7 @@ final class MobArmyGame {
         dirty();
     }
 
-    void ready(MobArmyMatch.Side side) {
+    public void ready(MobArmyMatch.Side side) {
         if (!running() || match == null || match.phase != MobArmyMatch.Phase.CONFIGURATION) return;
         boolean all = match.toggleReady(side);
         refresh(side);
@@ -295,7 +304,7 @@ final class MobArmyGame {
         dirty();
     }
 
-    void allocate(MobArmyMatch.Side side, String type, int wave, boolean add, int amount) {
+    public void allocate(MobArmyMatch.Side side, String type, int wave, boolean add, int amount) {
         if (running() && match.allocate(side, type, wave, add, amount)) {
             refresh(side);
             dirty();
@@ -679,7 +688,7 @@ final class MobArmyGame {
     void refresh(MobArmyMatch.Side side) {
         online(
                 side, player -> {
-                    if (player.getOpenInventory().getTopInventory().getHolder() instanceof MobArmyMenu menu && menu.side == side) {
+                    if (player.getOpenInventory().getTopInventory().getHolder() instanceof MobArmyMenu menu && menu.side() == side) {
                         menu.setItems(KatzePlayer.adapt(player));
                         menu.updateInventory(KatzePlayer.adapt(player));
                     }
@@ -687,7 +696,7 @@ final class MobArmyGame {
         );
     }
 
-    void dirty() {SessionPersistence.requestSave(ChallengeType.MOB_ARMY);}
+    public void dirty() {SessionPersistence.requestSave(ChallengeType.MOB_ARMY);}
 
     void closeMenus() {
         for (Player player : Bukkit.getOnlinePlayers()) {

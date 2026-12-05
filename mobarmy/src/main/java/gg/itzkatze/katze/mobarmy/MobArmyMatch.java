@@ -235,6 +235,10 @@ public final class MobArmyMatch {
             return result;
         }
 
+        public boolean ready() {return ready;}
+
+        public boolean finished() {return finished;}
+
     }
 
     public static final class CapturedMob {
@@ -247,6 +251,10 @@ public final class MobArmyMatch {
         Map<EquipmentSlot, String> equipmentItems;
         List<String> attributes = new ArrayList<>();
         int wave = -1;
+
+        public String type() {return type;}
+
+        public int wave() {return wave;}
 
     }
 

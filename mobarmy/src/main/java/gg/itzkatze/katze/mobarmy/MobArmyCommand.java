@@ -3,6 +3,8 @@ package gg.itzkatze.katze.mobarmy;
 import gg.itzkatze.katze.commands.framework.CallerType;
 import gg.itzkatze.katze.commands.framework.CommandCaller;
 import gg.itzkatze.katze.commands.framework.KatzeCommand;
+import gg.itzkatze.katze.mobarmy.gui.WaveConfigureGUI;
+import gg.itzkatze.katze.mobarmy.gui.WavesGUI;
 import gg.itzkatze.katze.player.KatzePlayer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.permissions.PermissionDefault;

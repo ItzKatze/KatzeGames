@@ -1,7 +1,9 @@
-package gg.itzkatze.katze.mobarmy;
+package gg.itzkatze.katze.mobarmy.gui;
 
 import gg.itzkatze.katze.gui.GUIItem;
 import gg.itzkatze.katze.gui.KatzeGUI;
+import gg.itzkatze.katze.mobarmy.MobArmyGame;
+import gg.itzkatze.katze.mobarmy.MobArmyMatch;
 import gg.itzkatze.katze.player.KatzePlayer;
 import gg.itzkatze.katze.util.KatzeColor;
 import net.kyori.adventure.text.Component;
@@ -13,12 +15,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-final class MobLimitsGUI extends KatzeGUI {
+public final class MobLimitsGUI extends KatzeGUI {
 
     final MobArmyGame game;
     final int page;
 
-    MobLimitsGUI(MobArmyGame game, int page) {
+    public MobLimitsGUI(MobArmyGame game, int page) {
         super(Component.translatable("katze.mobarmy.gui.limits"), 54);
         this.game = game;
         this.page = page;
@@ -37,7 +39,7 @@ final class MobLimitsGUI extends KatzeGUI {
         int start = page * 45;
         for (int i = start; i < Math.min(rows.size(), start + 45); i++) {
             EntityType type = rows.get(i).getKey();
-            int count = side == null ? -1 : game.cap.count(side.id, type.name());
+            int count = side == null ? -1 : game.collected(side, type);
             int slot = i - start;
             set(new GUIItem(slot) {
                 @Override

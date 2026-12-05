@@ -1,4 +1,4 @@
-package gg.itzkatze.katze.mobarmy;
+package gg.itzkatze.katze.mobarmy.gui;
 
 import gg.itzkatze.katze.challenges.ChallengeManager;
 import gg.itzkatze.katze.challenges.ChallengeType;
@@ -7,6 +7,8 @@ import gg.itzkatze.katze.gui.GUIClickableItem;
 import gg.itzkatze.katze.gui.KatzeGUI;
 import gg.itzkatze.katze.gui.impl.SettingsGUI;
 import gg.itzkatze.katze.gui.sign.NumberSignInput;
+import gg.itzkatze.katze.mobarmy.MobArmy;
+import gg.itzkatze.katze.mobarmy.MobArmySettings;
 import gg.itzkatze.katze.player.KatzePlayer;
 import gg.itzkatze.katze.replay.ReplaySettings;
 import net.kyori.adventure.text.Component;
@@ -14,11 +16,11 @@ import org.bukkit.Material;
 
 import java.util.List;
 
-final class MobArmySettingsGUI extends KatzeGUI {
+public final class MobArmySettingsGUI extends KatzeGUI {
 
     final MobArmy challenge;
 
-    MobArmySettingsGUI(MobArmy challenge) {
+    public MobArmySettingsGUI(MobArmy challenge) {
         super(Component.translatable("katze.mobarmy.gui.settings"), 27);
         this.challenge = challenge;
     }
@@ -44,21 +46,21 @@ final class MobArmySettingsGUI extends KatzeGUI {
                     : setting == MobArmySettings.COLLECTION_DURATION ? Material.CLOCK
                     : setting == MobArmySettings.MOB_LIMIT ? Material.ZOMBIE_HEAD : Material.DIAMOND_PICKAXE;
             set(MobArmyItems.button(
-                    slot++, MobArmyItems.item(material, setting.getDisplayName(), List.of(challenge.settings.getState(setting).getDisplayName())), (event, player) -> {
+                    slot++, MobArmyItems.item(material, setting.getDisplayName(), List.of(challenge.getSettingsManager().getState(setting).getDisplayName())), (event, player) -> {
                         if (!editable(player)) return;
                         if (setting == MobArmySettings.COLLECTION_DURATION) {
-                            int current = ((MobArmySettings.Duration) challenge.settings.getState(setting)).minutes();
+                            int current = ((MobArmySettings.Duration) challenge.getSettingsManager().getState(setting)).minutes();
                             NumberSignInput.open(
                                     player, setting.getDisplayName(), current, 1, 1440, (who, minutes) -> {
                                         if (editable(who)) {
-                                            challenge.settings.setState(setting, new MobArmySettings.Duration(minutes));
+                                            challenge.getSettingsManager().setState(setting, new MobArmySettings.Duration(minutes));
                                             SessionPersistence.requestSave();
                                         }
                                         open(who);
                                     }, KatzePlayer::sendMessage
                             );
                         } else {
-                            challenge.settings.setState(setting, challenge.settings.getState(setting).next());
+                            challenge.getSettingsManager().setState(setting, challenge.getSettingsManager().getState(setting).next());
                             SessionPersistence.requestSave();
                             open(player);
                         }

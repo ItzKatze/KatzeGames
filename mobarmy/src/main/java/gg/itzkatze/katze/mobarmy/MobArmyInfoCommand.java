@@ -3,6 +3,7 @@ package gg.itzkatze.katze.mobarmy;
 import gg.itzkatze.katze.commands.framework.CallerType;
 import gg.itzkatze.katze.commands.framework.CommandCaller;
 import gg.itzkatze.katze.commands.framework.KatzeCommand;
+import gg.itzkatze.katze.mobarmy.gui.MobLimitsGUI;
 import gg.itzkatze.katze.player.KatzePlayer;
 import org.bukkit.permissions.PermissionDefault;
 

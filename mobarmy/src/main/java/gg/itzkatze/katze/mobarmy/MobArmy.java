@@ -10,6 +10,7 @@ import gg.itzkatze.katze.configuration.ChallengeSettingsManager;
 import gg.itzkatze.katze.game.GameTimer;
 import gg.itzkatze.katze.game.entry.GameEntryPolicy;
 import gg.itzkatze.katze.gui.KatzeGUI;
+import gg.itzkatze.katze.mobarmy.gui.MobArmySettingsGUI;
 import gg.itzkatze.katze.player.KatzePlayer;
 import gg.itzkatze.katze.scoreboard.ScoreboardContent;
 import gg.itzkatze.katze.text.TextArg;
