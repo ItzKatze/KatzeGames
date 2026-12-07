@@ -2,16 +2,15 @@ package gg.itzkatze.katze.luckyjump.loot.legacy;
 
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.entity.Player;
+import org.bukkit.block.Block;
+import org.bukkit.block.Chest;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.loot.LootContext;
 import org.bukkit.loot.LootTables;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ThreadLocalRandom;
 
 public final class LegacyLootChest {
     private static final NamespacedKey LOOT = new NamespacedKey("katzegames", "legacy_loot_chest");
@@ -37,12 +36,10 @@ public final class LegacyLootChest {
         return item != null && item.getType() == Material.CHEST && item.getPersistentDataContainer().has(LOOT, PersistentDataType.STRING);
     }
 
-    public static void open(Player player, ItemStack item) {
+    public static void place(Block block, ItemStack item) {
+        if (!(block.getState() instanceof Chest chest)) return;
         String key = item.getPersistentDataContainer().getOrDefault(LOOT, PersistentDataType.STRING, "dungeonchest");
-        var table = TABLES.getOrDefault(key, LootTables.SIMPLE_DUNGEON).getLootTable();
-        var location = player.getLocation();
-        for (ItemStack reward : table.populateLoot(ThreadLocalRandom.current(), new LootContext.Builder(location).build())) {
-            player.getInventory().addItem(reward).values().forEach(left -> location.getWorld().dropItemNaturally(location, left));
-        }
+        chest.setLootTable(TABLES.getOrDefault(key, LootTables.SIMPLE_DUNGEON).getLootTable());
+        chest.update(true, false);
     }
 }

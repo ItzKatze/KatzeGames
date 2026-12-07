@@ -39,16 +39,21 @@ public final class LegacyBlockResourcePacks {
 
     private LegacyBlockResourcePacks() {}
 
-    public record Models(Set<String> item, Set<String> equipment, Set<String> transparentBlocks, String namespace) {
+    public static final String MIXED_BLOCK_ITEM = "lucky_block";
+
+    public record Models(Set<String> item, Set<String> equipment, Set<String> transparentBlocks, String namespace, String blockModel) {
         public static final Models EMPTY = new Models(Set.of(), Set.of());
         public Models(Set<String> item, Set<String> equipment, Set<String> transparentBlocks) {
-            this(item, equipment, transparentBlocks, "katzegames");
+            this(item, equipment, transparentBlocks, "katzegames", null);
         }
         public Models(Set<String> item, Set<String> equipment) {this(item, equipment, Set.of());}
-        public Models inNamespace(String namespace) {return new Models(item, equipment, transparentBlocks, namespace);}
+        public Models inNamespace(String namespace) {return new Models(item, equipment, transparentBlocks, namespace, blockModel);}
+        public Models withBlockModel(String model) {return new Models(item, equipment, transparentBlocks, namespace, model);}
     }
 
     public record Mixed(Generated resource, Set<String> blockModels) {}
+
+    public static String mixedItemModel(String archive) {return mixedNamespace(archive) + ":" + MIXED_BLOCK_ITEM;}
 
     public static String mixedNamespace(String archive) {
         return "katzegames_lj_" + UUID.nameUUIDFromBytes(utf8(archive)).toString().replace("-", "");
@@ -74,8 +79,8 @@ public final class LegacyBlockResourcePacks {
                     if (path.endsWith(".json")) data = utf8(new String(data, StandardCharsets.UTF_8).replace("\"katzegames:", "\"" + namespace + ":"));
                     if (sponge) {
                         blockModels.add(archive);
-                        output.put("assets/" + namespace + "/models/block/lucky_block.json", data);
-                        output.put("assets/" + namespace + "/items/lucky_block.json",
+                        output.put("assets/" + namespace + "/models/block/" + MIXED_BLOCK_ITEM + ".json", data);
+                        output.put("assets/" + namespace + "/items/" + MIXED_BLOCK_ITEM + ".json",
                                 utf8("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"" + namespace + ":block/lucky_block\"}}"));
                     } else {
                         output.putIfAbsent(path.replace("assets/katzegames/", "assets/" + namespace + "/"), data);

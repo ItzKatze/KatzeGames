@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -112,8 +113,8 @@ public final class LegacyPackSource {
                 candidates = zip.stream().filter(entry -> !entry.isDirectory())
                         .filter(entry -> {
                             String[] parts = entry.getName().split("/", -1);
-                            return parts.length == 2 && !parts[0].isBlank() && !parts[0].startsWith(".")
-                                    && parts[1].equalsIgnoreCase(DROPS);
+                            return parts.length >= 2 && parts[parts.length - 1].equalsIgnoreCase(DROPS)
+                                    && Arrays.stream(parts, 0, parts.length - 1).allMatch(part -> !part.isBlank() && !part.startsWith("."));
                         }).toList();
             }
             if (candidates.size() != 1) throw new IOException(selection + " must contain a single drops.txt at its pack root");

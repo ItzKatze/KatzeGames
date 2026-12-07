@@ -82,4 +82,24 @@ class LegacyLuckyBlockParserTest {
         assertEquals(2, catalog.issues().getFirst().line());
         assertEquals("ID=apple,amount=#rand(2,5", catalog.issues().getFirst().source());
     }
+
+    @Test
+    void continuesGroupsAcrossCommentsAndBlankLines() throws IOException {
+        Files.writeString(pack.resolve("drops.txt"), """
+                group(ID=apple,amount=#rand(2,5);\\
+
+                / A comment between continuations
+                ID=iron_sword)
+                ID=apple
+                """);
+        var catalog = LegacyLuckyBlockParser.parse(pack);
+        assertTrue(catalog.issues().isEmpty(), catalog.issues().toString());
+        var outcomes = catalog.tables().get("drops.txt");
+        assertEquals(List.of("drops.txt:1", "drops.txt:5"), outcomes.stream().map(LegacyLuckyBlockParser.Drop::id).toList());
+        var drop = outcomes.getFirst();
+        assertEquals(4, drop.lastLine());
+        assertEquals("group", drop.action().type());
+        assertEquals("#rand(2,5)", drop.action().children().getFirst().fields().get("amount"));
+        assertEquals("iron_sword", drop.action().children().get(1).fields().get("ID"));
+    }
 }

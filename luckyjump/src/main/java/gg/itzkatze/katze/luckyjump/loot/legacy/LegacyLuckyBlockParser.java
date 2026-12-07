@@ -79,7 +79,9 @@ public final class LegacyLuckyBlockParser {
             StringBuilder entry = new StringBuilder();
             while (line.endsWith("\\") && index + 1 < lines.size()) {
                 entry.append(line, 0, line.length() - 1);
-                line = lines.get(++index).strip();
+                do {
+                    line = lines.get(++index).strip();
+                } while (index + 1 < lines.size() && (line.isEmpty() || line.startsWith("/")));
             }
             entry.append(line);
             int lastLine = index + 1;

@@ -3,6 +3,7 @@ package gg.itzkatze.katze.luckyjump.loot.legacy;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 
 import java.util.ArrayList;
@@ -48,6 +49,7 @@ record LegacyPotionPayload(List<Entry> effects, int minimum, int maximum) {
         if (effects.isEmpty()) return;
         var available = new ArrayList<>(effects);
         int count = minimum == maximum ? maximum : random.nextInt(minimum, maximum + 1);
+        List<String> stamps = new ArrayList<>();
         for (int index = 0; index < count; index++) {
             Entry effect = minimum == effects.size() ? effects.get(index) : available.remove(random.nextInt(available.size()));
             String id = effect.id();
@@ -58,13 +60,23 @@ record LegacyPotionPayload(List<Entry> effects, int minimum, int maximum) {
                 id = Integer.toString(LegacyEnchantments.expression(id).roll(random));
             }
             String key = NATIVE_EQUIVALENTS.getOrDefault(id, LegacyItemEffects.vanillaEffectId(id));
-            if (key == null) continue;
+            if (key == null) {
+                if (LegacyItemEffects.isModEffect(id)) stamps.add(id + "," + rollDuration(effect, random) + "," + rollAmplifier(effect, random));
+                continue;
+            }
             var type = Registry.MOB_EFFECT.get(NamespacedKey.fromString(key));
             if (type == null) continue;
-            int duration = Math.clamp(LegacyEnchantments.expression(effect.duration()).roll(random), 1, 120000);
-            int amplifier = Math.clamp(LegacyEnchantments.expression(effect.amplifier()).roll(random), 0, 255);
-            meta.addCustomEffect(new PotionEffect(type, duration, amplifier), true);
+            meta.addCustomEffect(new PotionEffect(type, rollDuration(effect, random), rollAmplifier(effect, random)), true);
         }
+        if (!stamps.isEmpty()) meta.getPersistentDataContainer().set(LegacyItemEffects.STAMP_KEY, PersistentDataType.STRING, String.join(";", stamps));
+    }
+
+    private static int rollDuration(Entry effect, RandomGenerator random) {
+        return Math.clamp(LegacyEnchantments.expression(effect.duration()).roll(random), 1, 120000);
+    }
+
+    private static int rollAmplifier(Entry effect, RandomGenerator random) {
+        return Math.clamp(LegacyEnchantments.expression(effect.amplifier()).roll(random), 0, 255);
     }
 
     record Entry(String id, String duration, String amplifier) {}

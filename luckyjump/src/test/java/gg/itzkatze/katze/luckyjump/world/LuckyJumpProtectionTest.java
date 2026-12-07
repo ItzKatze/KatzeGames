@@ -5,11 +5,13 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,11 +50,46 @@ class LuckyJumpProtectionTest {
         var tracker = new BlockMutationTracker(b -> true, b -> false);
         for (boolean race : new boolean[]{true, false}) {
             var guard = new LuckyJumpProtectionListener(tracker, w -> w == arena, p -> true,
-                    () -> true, () -> race, b -> false, (p, b) -> false, (p, from, to) -> true);
+                    () -> true, () -> race, b -> false, (p, b) -> false, (p, from, to) -> true, item -> false, (b, i) -> {});
             var event = new BlockPlaceEvent(block, replaced, block, null, player, true, org.bukkit.inventory.EquipmentSlot.HAND);
             guard.placeBlock(event);
             assertTrue(event.isCancelled());
         }
+    }
+
+    @Test
+    void portableBlocksMayBePlacedIntoTheCourseWhileOtherBlocksStayBlocked() {
+        World arena = proxy(World.class, (p, m, a) -> null);
+        Block block = proxy(Block.class, (p, m, a) -> switch (m.getName()) {
+            case "getWorld" -> arena;
+            case "getX", "getY", "getZ" -> 0;
+            default -> null;
+        });
+        var replaced = proxy(org.bukkit.block.BlockState.class, (p, m, a) -> Material.AIR);
+        Player player = proxy(Player.class, (p, m, a) -> null);
+        var placed = new java.util.concurrent.atomic.AtomicReference<ItemStack>();
+        var guard = new LuckyJumpProtectionListener(new BlockMutationTracker(b -> true, b -> false), w -> w == arena,
+                p -> true, () -> true, () -> false, b -> false, (p, b) -> false, (p, from, to) -> true,
+                item -> item != null && item.getType() == Material.SPONGE, (b, item) -> placed.set(item));
+
+        var portable = new BlockPlaceEvent(block, replaced, block, new HeldItem(Material.SPONGE), player, true,
+                org.bukkit.inventory.EquipmentSlot.HAND);
+        guard.placeBlock(portable);
+        guard.afterPlace(portable);
+        assertFalse(portable.isCancelled());
+        assertEquals(Material.SPONGE, placed.get().getType());
+
+        var building = new BlockPlaceEvent(block, replaced, block, new HeldItem(Material.STONE), player, true,
+                org.bukkit.inventory.EquipmentSlot.HAND);
+        guard.placeBlock(building);
+        assertTrue(building.isCancelled());
+    }
+
+    private static final class HeldItem extends ItemStack {
+        private final Material type;
+
+        private HeldItem(Material type) {this.type = type;}
+        @Override public Material getType() {return type;}
     }
 
     @Test

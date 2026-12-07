@@ -148,11 +148,13 @@ final class LuckyJumpResourcePack implements Listener {
         LegacyBlockResourcePacks.Models models(String archive) {
             var pack = generated.get(archive);
             return (pack == null ? LegacyBlockResourcePacks.Models.EMPTY : pack.models())
-                    .inNamespace(LegacyBlockResourcePacks.mixedNamespace(archive));
+                    .inNamespace(LegacyBlockResourcePacks.mixedNamespace(archive))
+                    .withBlockModel(blockModels.contains(archive) ? LegacyBlockResourcePacks.mixedItemModel(archive) : null);
         }
 
         org.bukkit.NamespacedKey blockModel(String archive) {
-            return blockModels.contains(archive) ? new org.bukkit.NamespacedKey(LegacyBlockResourcePacks.mixedNamespace(archive), "lucky_block") : null;
+            return blockModels.contains(archive) ? new org.bukkit.NamespacedKey(LegacyBlockResourcePacks.mixedNamespace(archive),
+                    LegacyBlockResourcePacks.MIXED_BLOCK_ITEM) : null;
         }
     }
 

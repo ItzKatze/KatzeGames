@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -107,6 +108,29 @@ class LegacyBlockResourcePacksTest {
         }
         assertEquals(List.of("Plain.zip", "Shade 1.8.zip"), LegacyPackSource.archives(data));
         assertEquals(pack.sha1(), LegacyBlockResourcePacks.generateAll(data, message -> {}).get("Shade 1.8.zip").sha1());
+    }
+
+    @Test
+    void generatesTheBlockPackWhenDropsTxtSitsInsideNestedFolders() throws IOException {
+        var folder = Files.createDirectories(data.resolve(LegacyPackSource.DIRECTORY));
+        byte[] texture = png();
+        String prefix = "Lucky Block VideoGames/Lucky Block VideoGames/";
+        writeZip(folder.resolve("VideoGames.zip"), Map.of(
+                prefix + "drops.txt", text("ID=lucky:lucky_block_plural\n"),
+                prefix + "plugin_init.txt", text("block_id=lucky_block_plural\n"),
+                prefix + "assets/lucky/blockstates/lucky_block_plural.json", text("{\"variants\":{\"normal\":{\"model\":\"lucky:lucky_block_plural\"}}}"),
+                prefix + "assets/lucky/models/block/lucky_block_plural.json", text("{\"parent\":\"block/cube_all\",\"textures\":{\"all\":\"lucky:blocks/lucky_block_plural\"}}"),
+                prefix + "assets/lucky/textures/blocks/lucky_block_plural.png", texture));
+
+        var warnings = new ArrayList<String>();
+        var generated = LegacyBlockResourcePacks.generateAll(data, warnings::add);
+        assertEquals(List.of("VideoGames.zip"), List.copyOf(generated.keySet()));
+        assertTrue(warnings.isEmpty());
+        try (ZipFile zip = new ZipFile(generated.get("VideoGames.zip").file().toFile())) {
+            var model = new String(zip.getInputStream(zip.getEntry("assets/minecraft/models/block/sponge.json")).readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(model.contains("katzegames:block/luckyjump/lucky/lucky_block_plural"));
+            assertArrayEquals(texture, zip.getInputStream(zip.getEntry("assets/katzegames/textures/block/luckyjump/lucky/lucky_block_plural.png")).readAllBytes());
+        }
     }
 
     @Test

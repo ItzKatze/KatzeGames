@@ -31,12 +31,14 @@ import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -57,24 +59,43 @@ import java.util.regex.Pattern;
 
 public final class LegacyItemEffects implements Listener {
     private static final NamespacedKey ITEM = new NamespacedKey("katzegames", "luckyjump_legacy_item");
+    static final NamespacedKey STAMP_KEY = new NamespacedKey("katzegames", "luckyjump_legacy_potion_effects");
     private static final int PULSE = 20;
     private static final String[] VANILLA = {"", "speed", "slowness", "haste", "mining_fatigue", "strength",
             "instant_health", "instant_damage", "jump_boost", "nausea", "regeneration", "resistance", "fire_resistance",
             "water_breathing", "invisibility", "blindness", "night_vision", "hunger", "weakness", "poison", "wither",
             "health_boost", "absorption", "saturation"};
+    private static final Set<String> VANILLA_NAMES = Set.of(Arrays.copyOfRange(VANILLA, 1, VANILLA.length));
     private static final Set<String> MOD_EFFECTS = Set.of("flight", "reach", "stepup", "solidcore", "revival", "cure", "purity",
             "antidote", "launch", "fire", "drown", "vulnerable", "disorganization", "rust", "spin", "teleport", "burst",
-            "slowfall", "recoil");
+            "slowfall", "recoil", "climb", "climbing", "soildcore", "ironskin", "diamondskin", "repair", "repairing",
+            "magicshield", "teleportsurface", "teleportspawn", "dispel", "lightning", "trueshot", "archery", "klutz",
+            "bless", "curse", "chance", "invert", "explode", "weight", "levitate");
     private static final Pattern FOOD = Pattern.compile("(.+?)-(\\d+)-(\\d+)-([\\d.]+)-(?:normal|ambient|hidden|hide)");
     private static final Pattern SELF_EFFECT = Pattern.compile("lppcondition lppeffect @p\\[r=0] (\\S+) (\\d+) (\\d+) (true|false)");
-    private static final Pattern AREA_EFFECT = Pattern.compile("effect @e\\[r=(\\d+)] (clear|(\\S+) (\\d+) (\\d+))");
-    private static final Pattern AREA_KILL = Pattern.compile("kill @e\\[r=(\\d+)]");
+    private static final String SELECTOR = "@(?<kind>[pea])(?:\\[(?<params>[^\\]]*)])?";
+    private static final String EFFECT_TAIL = "(?<id>[a-z0-9_.:\\-]+) (?<duration>\\d+) (?<amplifier>\\d+)";
+    private static final Pattern AREA_EFFECT = Pattern.compile("effect " + SELECTOR + " (clear|" + EFFECT_TAIL + ")(?: \\w+)*");
+    private static final Pattern AREA_KILL = Pattern.compile("kill " + SELECTOR);
+    private static final Pattern ENCHANT = Pattern.compile("enchant " + SELECTOR + " (?<id>\\d+) (?<level>\\d+)");
     private static final Pattern LIGHTNING = Pattern.compile("c-([\\d.]+)-summon LightningBolt(?: (~-?\\d*) (~-?\\d*) (~-?\\d*))?");
     private static final Pattern SUMMON = Pattern.compile("c-([\\d.]+)-summon ([A-Za-z][A-Za-z0-9_.]*)(?: (~-?\\d*) (~-?\\d*) (~-?\\d*))?(?: \\{.*)?");
     private static final Pattern PLACEMENT = Pattern.compile("c-([\\d.]+)-setblock (~-?\\d*) (~-?\\d*) (~-?\\d*) ([A-Za-z0-9_.:-]+)(?: (\\d+))?");
     private static final Pattern KILL = Pattern.compile("c-([\\d.]+)-kill @e\\[r=(\\d+)]");
-    private static final Pattern FIREBALL = Pattern.compile("e-Fireball-1-\\{ExplosionPower:(\\d+),.*}");
-    private static final Map<String, String> ENTITY_ALIASES = Map.of("primed_tnt", "tnt");
+    private static final Pattern THROWN_EFFECT = Pattern.compile(
+            "c-([\\d.]+)-effect (?<selector>" + SELECTOR + ") (?<id>[a-z0-9_.:\\-]+)(?: (?<duration>\\d+(?:\\.\\d+)?))?(?: (?<amplifier>\\d+(?:\\.\\d+)?))?(?: \\w+)*");
+    private static final Pattern FIREBALL = Pattern.compile("e-Fireball-(\\d+)-\\{ExplosionPower:(\\d+).*}");
+    private static final Pattern SPAWN = Pattern.compile("e-([A-Za-z][A-Za-z0-9_.]*)-(\\d+)(?:-\\{.*)?");
+    private static final Map<String, String> ENTITY_ALIASES = Map.of("primed_tnt", "tnt", "fireworks_rocket_entity", "firework_rocket");
+    private static final Map<String, String> EFFECT_ALIASES = Map.of("potioncore:levitate", "minecraft:levitation");
+    private static final Map<String, String> INVERTED_EFFECTS = Map.ofEntries(
+            Map.entry("minecraft:regeneration", "minecraft:wither"), Map.entry("minecraft:wither", "minecraft:regeneration"),
+            Map.entry("minecraft:strength", "minecraft:weakness"), Map.entry("minecraft:weakness", "minecraft:strength"),
+            Map.entry("minecraft:speed", "minecraft:slowness"), Map.entry("minecraft:slowness", "minecraft:speed"),
+            Map.entry("minecraft:haste", "minecraft:mining_fatigue"), Map.entry("minecraft:mining_fatigue", "minecraft:haste"),
+            Map.entry("minecraft:instant_health", "minecraft:instant_damage"), Map.entry("minecraft:instant_damage", "minecraft:instant_health"),
+            Map.entry("minecraft:poison", "minecraft:regeneration"), Map.entry("minecraft:night_vision", "minecraft:blindness"),
+            Map.entry("minecraft:blindness", "minecraft:night_vision"));
 
     public record Definitions(Map<String, List<Effect>> inventory, Map<String, List<Effect>> armor,
                               Map<String, List<Effect>> hit, Map<String, List<Effect>> food,
@@ -115,13 +136,18 @@ public final class LegacyItemEffects implements Listener {
 
     public record Effect(String id, int duration, int amplifier, double chance) {}
 
-    public record CommandEffect(Effect effect, int radius, double chance, boolean kill) {}
+    public record CommandEffect(Effect effect, int radius, int minimum, double chance, boolean kill) {}
 
-    public record Impact(Kind kind, int x, int y, int z, int power, Material material, String entity, double chance) {}
+    public record Impact(Kind kind, int x, int y, int z, int power, Material material, String entity, double chance, Effect effect) {
+        public Impact(Kind kind, int x, int y, int z, int power, Material material, String entity, double chance) {
+            this(kind, x, y, z, power, material, entity, chance, null);
+        }
+    }
 
-    public enum Kind {LIGHTNING, BLOCK, FIREBALL, TELEPORT, DEATH, SUMMON}
+    public enum Kind {LIGHTNING, BLOCK, FIREBALL, TELEPORT, DEATH, SUMMON, AREA}
 
-    private enum Timed {FLIGHT, REACH, STEP, SOLID, REVIVAL, VULNERABILITY, DROWNING, RECOIL}
+    private enum Timed {FLIGHT, REACH, STEP, SOLID, REVIVAL, VULNERABILITY, DROWNING, RECOIL, CLIMBING, IRON_SKIN, DIAMOND_SKIN,
+            MAGIC_SHIELD, TELEPORT_SPAWN, TRUESHOT, KLUTZ, WEIGHT}
 
     private record Grant(long ends, int amplifier) {}
 
@@ -130,6 +156,8 @@ public final class LegacyItemEffects implements Listener {
         final Map<Timed, Grant> grants = new EnumMap<>(Timed.class);
         boolean grantedFlight;
         int drowningAir;
+        Location last;
+        int still;
 
         Ongoing(LivingEntity target) {this.target = target;}
     }
@@ -169,6 +197,17 @@ public final class LegacyItemEffects implements Listener {
         }
         if (id.matches("[a-z0-9_]+")) return "minecraft:" + id;
         return id.matches("minecraft:[a-z0-9_]+") ? id : null;
+    }
+
+    static String resolveEffectId(String raw) {
+        String id = raw.strip();
+        if (isModEffect(id)) return id;
+        String vanilla = vanillaEffectId(id);
+        return vanilla != null && VANILLA_NAMES.contains(vanilla.substring("minecraft:".length())) ? vanilla : null;
+    }
+
+    static boolean isModEffect(String id) {
+        return id.startsWith("potioncore:") && MOD_EFFECTS.contains(id.substring("potioncore:".length()));
     }
 
     public static void mark(ItemStack item, String id) {
@@ -259,15 +298,26 @@ public final class LegacyItemEffects implements Listener {
                     var self = SELF_EFFECT.matcher(text);
                     var area = AREA_EFFECT.matcher(text);
                     var kill = AREA_KILL.matcher(text);
+                    var enchant = ENCHANT.matcher(text);
                     if (self.matches()) {
                         Effect effect = effect(self.group(1), seconds(self.group(2)), self.group(3), "1");
-                        if (effect != null) add(result, id, new CommandEffect(effect, 0, chance, false));
+                        if (effect != null) add(result, id, new CommandEffect(effect, 0, 0, chance, false));
                     } else if (area.matches()) {
-                        Effect effect = area.group(2).equals("clear") ? new Effect("clear", 0, 0, 1)
-                                : effect(area.group(3), seconds(area.group(4)), area.group(5), "1");
-                        if (effect != null) add(result, id, new CommandEffect(effect, number(area.group(1), 1, 50), chance, false));
+                        int radius = selectorParam(area.group("params"), "r", 0);
+                        int minimum = selectorParam(area.group("params"), "rm", 0);
+                        Effect effect = area.group("id") == null ? new Effect("clear", 0, 0, 1)
+                                : effect(area.group("id"), seconds(area.group("duration")), area.group("amplifier"), "1");
+                        if (effect != null) add(result, id, new CommandEffect(effect, radius, minimum, chance, false));
                     } else if (kill.matches()) {
-                        add(result, id, new CommandEffect(null, number(kill.group(1), 1, 50), chance, true));
+                        add(result, id, new CommandEffect(null, selectorParam(kill.group("params"), "r", 0),
+                                selectorParam(kill.group("params"), "rm", 0), chance, true));
+                    } else if (enchant.matches()) {
+                        String key = LegacyItemMetadata.enchantmentKey(enchant.group("id"));
+                        if (key == null) throw new IllegalArgumentException();
+                        add(result, id, new CommandEffect(new Effect("enchantment:" + key, 0,
+                                number(enchant.group("level"), 1, 255) - 1, 1),
+                                selectorParam(enchant.group("params"), "r", 0), selectorParam(enchant.group("params"), "rm", 0),
+                                chance, false));
                     } else notes.add("Unsupported legacy item command for " + id);
                 } catch (IllegalArgumentException exception) {
                     notes.add("Invalid legacy item command for " + id);
@@ -299,17 +349,13 @@ public final class LegacyItemEffects implements Listener {
 
         Effect effect(String rawId, String duration, String amplifier, String probability) {
             String id = rawId.strip();
+            String resolved = resolveEffectId(id);
+            if (resolved == null) {
+                notes.add("Unsupported legacy item effect " + id);
+                return null;
+            }
             try {
-                if (id.matches("\\d+")) {
-                    int index = number(id, 1, VANILLA.length - 1);
-                    id = "minecraft:" + VANILLA[index];
-                }
-                if (!id.startsWith("minecraft:") && !(id.startsWith("potioncore:") && MOD_EFFECTS.contains(id.substring("potioncore:".length())))) {
-                    notes.add("Unsupported legacy item effect " + id);
-                    return null;
-                }
-                if (NamespacedKey.fromString(id) == null) throw new IllegalArgumentException();
-                return new Effect(id, number(duration, 1, 120_000), number(amplifier, 0, 255), chance(probability));
+                return new Effect(resolved, magnitude(duration, 1, 120_000), magnitude(amplifier, 0, 255), chance(probability));
             } catch (IllegalArgumentException exception) {
                 notes.add("Invalid legacy item effect " + id);
                 return null;
@@ -338,8 +384,25 @@ public final class LegacyItemEffects implements Listener {
         }
         var kill = KILL.matcher(value);
         if (kill.matches()) return new Impact(Kind.DEATH, 0, 0, 0, number(kill.group(2), 1, 50), null, null, chance(kill.group(1)));
+        var thrown = THROWN_EFFECT.matcher(value);
+        if (thrown.matches()) {
+            String effectId = thrown.group("id");
+            if (!"clear".equals(effectId)) effectId = resolveEffectId(effectId);
+            if (effectId == null) return null;
+            int power = "p".equals(thrown.group("kind")) ? 0
+                    : thrown.group("params") == null ? 64 : selectorParam(thrown.group("params"), "r", 64);
+            int duration = thrown.group("duration") == null ? PULSE : magnitude(thrown.group("duration"), 1, 6000) * PULSE;
+            int amplifier = thrown.group("amplifier") == null ? 0 : magnitude(thrown.group("amplifier"), 0, 255);
+            return new Impact(Kind.AREA, 0, 0, 0, power, null, null, 1, new Effect(effectId, duration, amplifier, 1));
+        }
         var fireball = FIREBALL.matcher(value);
-        if (fireball.matches()) return new Impact(Kind.FIREBALL, 0, 0, 0, Math.min(8, number(fireball.group(1), 0, 1000)), null, null, 1);
+        if (fireball.matches()) return new Impact(Kind.FIREBALL, 0, 0, 0, Math.min(8, number(fireball.group(2), 0, 1000)), null, null, 1);
+        var spawn = SPAWN.matcher(value);
+        if (spawn.matches()) {
+            String entity = entity(spawn.group(1));
+            if (entity == null) return null;
+            return new Impact(Kind.SUMMON, 0, 0, 0, 0, null, entity, 1);
+        }
         return null;
     }
 
@@ -374,6 +437,26 @@ public final class LegacyItemEffects implements Listener {
         int value = Integer.parseInt(source.strip());
         if (value < min || value > max) throw new IllegalArgumentException();
         return value;
+    }
+
+    private static int magnitude(String source, int min, int max) {
+        double value;
+        try {
+            value = Double.parseDouble(source.strip());
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException();
+        }
+        if (!Double.isFinite(value)) throw new IllegalArgumentException();
+        return Math.min(max, Math.max(min, (int) Math.floor(value)));
+    }
+
+    private static int selectorParam(String params, String key, int fallback) {
+        if (params == null) return fallback;
+        for (String param : params.split(",")) {
+            String[] parts = param.strip().split("=", 2);
+            if (parts.length == 2 && parts[0].strip().equals(key)) return number(parts[1], 0, 50);
+        }
+        return fallback;
     }
 
     private static String seconds(String value) {return Integer.toString(number(value, 1, 6000) * 20);}
@@ -432,6 +515,8 @@ public final class LegacyItemEffects implements Listener {
                     if (state.drowningAir == 0) state.target.damage(2);
                 }
             }
+            if (state.grants.containsKey(Timed.CLIMBING) && state.target instanceof Player player) climb(player);
+            if (state.grants.containsKey(Timed.TELEPORT_SPAWN) && state.target instanceof Player player) spawnTeleport(state, player);
             if (state.grants.isEmpty()) states.remove();
         }
     }
@@ -455,7 +540,25 @@ public final class LegacyItemEffects implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void consume(PlayerItemConsumeEvent event) {
         Player player = event.getPlayer();
-        if (active.test(player)) apply(source.get().food(), itemId(event.getItem()), player, player, false);
+        if (!active.test(player)) return;
+        apply(source.get().food(), itemId(event.getItem()), player, player, false);
+        for (Effect effect : stamps(event.getItem())) effect(effect, player, player, false);
+    }
+
+    private List<Effect> stamps(ItemStack item) {
+        String stored = item.getPersistentDataContainer().get(STAMP_KEY, PersistentDataType.STRING);
+        if (stored == null || stored.isBlank()) return List.of();
+        String[] entries = stored.split(";");
+        List<Effect> result = new ArrayList<>();
+        for (String entry : entries) {
+            String[] parts = entry.split(",");
+            if (parts.length != 3 || parts[0].isBlank()) continue;
+            try {
+                result.add(new Effect(parts[0].strip(), Integer.parseInt(parts[1].strip()), Integer.parseInt(parts[2].strip()), 1));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return result;
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -480,8 +583,14 @@ public final class LegacyItemEffects implements Listener {
     public void projectile(ProjectileHitEvent event) {
         if (!(event.getEntity() instanceof Snowball projectile) || !(projectile.getShooter() instanceof Player player) || !active.test(player)) return;
         String id = itemId(projectile.getItem());
-        Location location = event.getHitBlock() == null || event.getHitBlockFace() == null
-                ? projectile.getLocation() : event.getHitBlock().getRelative(event.getHitBlockFace()).getLocation().add(.5, .2, .5);
+        Location location;
+        if (event.getHitBlock() != null && event.getHitBlockFace() != null) {
+            location = event.getHitBlock().getRelative(event.getHitBlockFace()).getLocation().add(.5, .2, .5);
+        } else if (event.getHitEntity() != null) {
+            location = event.getHitEntity().getLocation();
+        } else {
+            location = projectile.getLocation();
+        }
         if (!inArea.test(player, location)) return;
         Definitions defs = source.get();
         if (event.getHitEntity() instanceof LivingEntity target && canHit.test(player, target)) apply(defs.hit(), id, player, target, false);
@@ -493,6 +602,20 @@ public final class LegacyItemEffects implements Listener {
         if (!(event.getEntity() instanceof LivingEntity target)) return;
         Ongoing state = ongoing.get(target.getUniqueId());
         if (state == null || target instanceof Player player && !active.test(player)) return;
+        Grant shield = state.grants.get(Timed.MAGIC_SHIELD);
+        if (shield != null && event.getCause() == EntityDamageEvent.DamageCause.MAGIC) {
+            event.setDamage(Math.max(0, event.getDamage() - 4d * (shield.amplifier() + 1)));
+        }
+        if (!applyingAreaDamage && event instanceof EntityDamageByEntityEvent attack
+                && attack.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof LivingEntity shooter) {
+            Ongoing shooterState = ongoing.get(shooter.getUniqueId());
+            if (shooterState != null) {
+                Grant trueshot = shooterState.grants.get(Timed.TRUESHOT);
+                if (trueshot != null) event.setDamage(event.getDamage() + 2d * (Math.min(15, trueshot.amplifier()) + 1));
+                Grant klutz = shooterState.grants.get(Timed.KLUTZ);
+                if (klutz != null) event.setDamage(Math.max(0, event.getDamage() - 2d * (Math.min(15, klutz.amplifier()) + 1)));
+            }
+        }
         Grant vulnerable = state.grants.get(Timed.VULNERABILITY);
         if (vulnerable != null) event.setDamage(event.getDamage() * (1.2 + vulnerable.amplifier() * .2));
         Grant revival = state.grants.get(Timed.REVIVAL);
@@ -518,11 +641,11 @@ public final class LegacyItemEffects implements Listener {
         for (CommandEffect row : rows) {
             if (!roll(row.chance())) continue;
             if (row.radius() == 0) {
-                effect(row.effect(), player, player, passive);
+                if (row.effect() != null) effect(row.effect(), player, player, passive);
                 continue;
             }
             if (row.effect() != null && row.effect().id().equals("clear")) clearPotions(player);
-            for (LivingEntity target : targets(player, player.getLocation(), row.radius())) {
+            for (LivingEntity target : targets(player, player.getLocation(), row.radius(), row.minimum())) {
                 if (row.kill()) damage(player, target, 2048);
                 else if (row.effect().id().equals("clear")) clearPotions(target);
                 else effect(row.effect(), player, target, passive);
@@ -538,8 +661,19 @@ public final class LegacyItemEffects implements Listener {
     private static boolean roll(double chance) {return chance >= 1 || ThreadLocalRandom.current().nextDouble() < chance;}
 
     private void effect(Effect effect, Player source, LivingEntity target, boolean passive) {
+        String alias = EFFECT_ALIASES.get(effect.id());
+        if (alias != null) effect = new Effect(alias, effect.duration(), effect.amplifier(), effect.chance());
         int duration = passive ? Math.max(PULSE + 5, effect.duration()) : effect.duration();
         int amplifier = effect.amplifier();
+        if (effect.id().startsWith("enchantment:")) {
+            if (target instanceof Player player) {
+                var enchantment = RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT)
+                        .get(NamespacedKey.minecraft(effect.id().substring("enchantment:".length())));
+                ItemStack hand = player.getInventory().getItemInMainHand();
+                if (enchantment != null && !hand.isEmpty()) hand.addUnsafeEnchantment(enchantment, amplifier + 1);
+            }
+            return;
+        }
         if (effect.id().startsWith("minecraft:")) {
             var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT);
             PotionEffectType type = registry.get(NamespacedKey.fromString(effect.id()));
@@ -555,7 +689,12 @@ public final class LegacyItemEffects implements Listener {
             case "potioncore:flight" -> {if (target instanceof Player) grant(target, Timed.FLIGHT, duration, amplifier);}
             case "potioncore:reach" -> {if (target instanceof Player) grant(target, Timed.REACH, duration, amplifier);}
             case "potioncore:stepup" -> grant(target, Timed.STEP, duration, amplifier);
-            case "potioncore:solidcore" -> grant(target, Timed.SOLID, duration, amplifier);
+            case "potioncore:solidcore", "potioncore:soildcore" -> grant(target, Timed.SOLID, duration, amplifier);
+            case "potioncore:climb", "potioncore:climbing" -> grant(target, Timed.CLIMBING, duration, amplifier);
+            case "potioncore:ironskin" -> grant(target, Timed.IRON_SKIN, duration, amplifier);
+            case "potioncore:diamondskin" -> grant(target, Timed.DIAMOND_SKIN, duration, amplifier);
+            case "potioncore:magicshield" -> grant(target, Timed.MAGIC_SHIELD, duration, amplifier);
+            case "potioncore:repair", "potioncore:repairing" -> repair(target);
             case "potioncore:revival" -> grant(target, Timed.REVIVAL, duration, amplifier);
             case "potioncore:vulnerable" -> grant(target, Timed.VULNERABILITY, duration, amplifier);
             case "potioncore:drown" -> grant(target, Timed.DROWNING, duration, amplifier);
@@ -565,6 +704,9 @@ public final class LegacyItemEffects implements Listener {
             case "potioncore:antidote" -> target.removePotionEffect(PotionEffectType.POISON);
             case "potioncore:cure" -> target.getActivePotionEffects().stream()
                     .filter(potion -> potion.getType().getEffectCategory() == PotionEffectType.Category.HARMFUL)
+                    .forEach(potion -> target.removePotionEffect(potion.getType()));
+            case "potioncore:dispel" -> target.getActivePotionEffects().stream()
+                    .filter(potion -> potion.getType().getEffectCategory() == PotionEffectType.Category.BENEFICIAL)
                     .forEach(potion -> target.removePotionEffect(potion.getType()));
             case "potioncore:fire" -> target.setFireTicks(Math.max(target.getFireTicks(), duration));
             case "potioncore:launch" -> target.setVelocity(target.getVelocity().setY(Math.min(5, 1.2 + amplifier * .2)));
@@ -578,11 +720,56 @@ public final class LegacyItemEffects implements Listener {
             }
             case "potioncore:spin" -> target.setRotation(target.getYaw() + 180, target.getPitch());
             case "potioncore:teleport" -> teleport(source, target, target.getLocation(), true);
+            case "potioncore:lightning" -> target.getWorld().strikeLightning(target.getLocation());
+            case "potioncore:teleportsurface" -> surface(target, source);
+            case "potioncore:teleportspawn" -> {if (target instanceof Player) grant(target, Timed.TELEPORT_SPAWN, duration, amplifier);}
+            case "potioncore:trueshot", "potioncore:archery" -> grant(target, Timed.TRUESHOT, duration, amplifier);
+            case "potioncore:klutz" -> grant(target, Timed.KLUTZ, duration, amplifier);
+            case "potioncore:weight" -> grant(target, Timed.WEIGHT, duration, amplifier);
+            case "potioncore:bless", "potioncore:curse", "potioncore:chance" -> randomEffects(target, effect.id(), amplifier, duration);
+            case "potioncore:invert" -> invert(target);
+            case "potioncore:explode" -> explode(target, source, amplifier);
             case "potioncore:burst" -> {
                 var at = target.getLocation();
                 for (LivingEntity victim : targets(source, at, 3)) if (victim != target) damage(source, victim, 4 + Math.min(6, amplifier) * 2);
             }
             default -> {}
+        }
+    }
+
+    private void randomEffects(LivingEntity target, String kind, int amplifier, int duration) {
+        PotionEffectType.Category category = switch (kind) {
+            case "potioncore:bless" -> PotionEffectType.Category.BENEFICIAL;
+            case "potioncore:curse" -> PotionEffectType.Category.HARMFUL;
+            default -> null;
+        };
+        List<PotionEffectType> pool = new ArrayList<>(RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT).stream()
+                .filter(type -> category == null || type.getEffectCategory() == category)
+                .toList());
+        Collections.shuffle(pool);
+        for (PotionEffectType type : pool.subList(0, Math.min(pool.size(), amplifier + 1))) {
+            target.addPotionEffect(new PotionEffect(type, duration, 0, false, true));
+        }
+    }
+
+    private void invert(LivingEntity target) {
+        var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.MOB_EFFECT);
+        for (PotionEffect effect : List.copyOf(target.getActivePotionEffects())) {
+            String inverted = INVERTED_EFFECTS.get(effect.getType().getKey().getKey());
+            if (inverted == null) continue;
+            PotionEffectType type = registry.get(NamespacedKey.fromString(inverted));
+            if (type == null) continue;
+            target.removePotionEffect(effect.getType());
+            target.addPotionEffect(new PotionEffect(type, effect.getDuration(), effect.getAmplifier(), false, true));
+        }
+    }
+
+    private void explode(LivingEntity target, Player source, int amplifier) {
+        Location at = target.getLocation();
+        at.getWorld().spawnParticle(org.bukkit.Particle.EXPLOSION_EMITTER, at, 1);
+        at.getWorld().playSound(at, org.bukkit.Sound.ENTITY_GENERIC_EXPLODE, 3, 1);
+        for (LivingEntity victim : targets(source, at, 3 + Math.min(7, amplifier))) {
+            if (victim != target) damage(source, victim, 4 + Math.min(6, amplifier) * 2);
         }
     }
 
@@ -606,6 +793,9 @@ public final class LegacyItemEffects implements Listener {
             }
             case STEP -> modifier(target, Attribute.STEP_HEIGHT, type, .4);
             case SOLID -> modifier(target, Attribute.KNOCKBACK_RESISTANCE, type, Math.min(1, .2 * (amplifier + 1)));
+            case IRON_SKIN -> modifier(target, Attribute.ARMOR, type, amplifier + 1);
+            case DIAMOND_SKIN -> modifier(target, Attribute.ARMOR_TOUGHNESS, type, amplifier + 1);
+            case WEIGHT -> modifier(target, Attribute.JUMP_STRENGTH, type, -0.2 * (amplifier + 1));
             case DROWNING -> {if (old == null) state.drowningAir = target.getRemainingAir();}
             default -> {}
         }
@@ -630,6 +820,10 @@ public final class LegacyItemEffects implements Listener {
             }
             case STEP -> modifier(state.target, Attribute.STEP_HEIGHT, type, 0);
             case SOLID -> modifier(state.target, Attribute.KNOCKBACK_RESISTANCE, type, 0);
+            case IRON_SKIN -> modifier(state.target, Attribute.ARMOR, type, 0);
+            case DIAMOND_SKIN -> modifier(state.target, Attribute.ARMOR_TOUGHNESS, type, 0);
+            case WEIGHT -> modifier(state.target, Attribute.JUMP_STRENGTH, type, 0);
+            case TELEPORT_SPAWN -> {state.still = 0; state.last = null;}
             default -> {}
         }
     }
@@ -664,6 +858,16 @@ public final class LegacyItemEffects implements Listener {
             }
             case TELEPORT -> teleport(player, player, at, false);
             case DEATH -> {for (LivingEntity target : targets(player, at, impact.power())) damage(player, target, 2048);}
+            case AREA -> {
+                if ("clear".equals(impact.effect().id())) {
+                    clearPotions(player);
+                    for (LivingEntity target : targets(player, at, impact.power())) clearPotions(target);
+                } else if (impact.power() <= 0) {
+                    effect(impact.effect(), player, player, false);
+                } else {
+                    for (LivingEntity target : targets(player, at, impact.power())) effect(impact.effect(), player, target, false);
+                }
+            }
             case SUMMON -> {
                 EntityType type = EntityType.valueOf(impact.entity());
                 if (type != null) at.getWorld().spawnEntity(at, type);
@@ -672,9 +876,15 @@ public final class LegacyItemEffects implements Listener {
     }
 
     private List<LivingEntity> targets(Player source, Location location, int radius) {
+        return targets(source, location, radius, 0);
+    }
+
+    private List<LivingEntity> targets(Player source, Location location, int radius, int minimum) {
         return location.getWorld().getNearbyEntities(location, radius, radius, radius, entity ->
                         entity instanceof LivingEntity target && target != source && canHit.test(source, target)
-                                && inArea.test(source, target.getLocation()) && target.getLocation().distanceSquared(location) <= (long) radius * radius)
+                                && inArea.test(source, target.getLocation())
+                                && target.getLocation().distanceSquared(location) <= (long) radius * radius
+                                && target.getLocation().distanceSquared(location) >= (long) minimum * minimum)
                 .stream().map(LivingEntity.class::cast).limit(64).toList();
     }
 
@@ -712,6 +922,55 @@ public final class LegacyItemEffects implements Listener {
             if (stack.isEmpty() || stack.getType().name().contains("GOLD") || !(stack.getItemMeta() instanceof Damageable damage) || damage.isUnbreakable()) continue;
             equipment.setItem(slot, stack.damage(4, target));
         }
+    }
+
+    private static void repair(LivingEntity target) {
+        var equipment = target.getEquipment();
+        if (equipment == null) return;
+        for (EquipmentSlot slot : List.of(EquipmentSlot.HAND, EquipmentSlot.OFF_HAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
+            ItemStack stack = equipment.getItem(slot);
+            if (stack.isEmpty() || stack.getType().name().contains("GOLD") || !(stack.getItemMeta() instanceof Damageable damage) || damage.isUnbreakable() || damage.getDamage() == 0) continue;
+            damage.setDamage(Math.max(0, damage.getDamage() - 8));
+            equipment.setItem(slot, stack);
+        }
+    }
+
+    private void climb(Player player) {
+        if (player.isFlying() || player.isGliding() || player.isSwimming() || player.isSneaking()) return;
+        Location location = player.getLocation();
+        double radians = Math.toRadians(-location.getYaw());
+        Location wall = location.clone().add(-Math.sin(radians) * .35, 0, Math.cos(radians) * .35);
+        if (!isWall(wall) && !isWall(wall.clone().add(0, 1, 0))) return;
+        Vector velocity = player.getVelocity();
+        if (velocity.getY() < .18) player.setVelocity(new Vector(velocity.getX(), .18, velocity.getZ()));
+    }
+
+    private static boolean isWall(Location location) {
+        return location.getBlock().getType().isSolid();
+    }
+
+    private void spawnTeleport(Ongoing state, Player player) {
+        Location at = player.getLocation();
+        boolean still = state.last != null && state.last.getWorld() == at.getWorld()
+                && state.last.distanceSquared(at) < .0001 && player.isOnGround();
+        state.last = at;
+        state.still = still ? state.still + 1 : 0;
+        if (state.still < 10 * 20) return;
+        Location spawn = player.getBedSpawnLocation();
+        if (spawn == null) spawn = player.getWorld().getSpawnLocation();
+        spawn.setYaw(player.getYaw());
+        spawn.setPitch(player.getPitch());
+        player.teleport(spawn);
+        state.grants.remove(Timed.TELEPORT_SPAWN);
+        remove(state, Timed.TELEPORT_SPAWN);
+    }
+
+    private void surface(LivingEntity target, Player source) {
+        Location at = target.getLocation();
+        Location top = new Location(at.getWorld(), at.getX(), at.getWorld().getHighestBlockAt(at.getBlockX(), at.getBlockZ()).getY() + 1, at.getZ());
+        top.setYaw(target.getYaw());
+        top.setPitch(target.getPitch());
+        if (inArea.test(source, top)) target.teleport(top);
     }
 
     private static void clearPotions(LivingEntity target) {

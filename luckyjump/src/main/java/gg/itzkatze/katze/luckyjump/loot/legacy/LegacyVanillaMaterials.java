@@ -41,9 +41,11 @@ final class LegacyVanillaMaterials {
     record Item(Material material, ItemStack converted, ItemUse use) {
         Item(Material material, ItemStack converted) {this(material, converted, ItemUse.VANILLA);}
 
-        ItemStack stack() {
+        ItemStack stack() {return stack(null);}
+
+        ItemStack stack(String blockModel) {
             ItemStack item = converted == null ? new ItemStack(material) : converted.clone();
-            if (use == ItemUse.LUCKY_BLOCK) LuckyBlockService.markPortable(item);
+            if (use == ItemUse.LUCKY_BLOCK) LuckyBlockService.markPortable(item, blockModel);
             if (use == ItemUse.LOOT_CHEST) LegacyLootChest.mark(item);
             return item;
         }

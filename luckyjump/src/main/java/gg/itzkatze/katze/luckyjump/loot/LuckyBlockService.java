@@ -24,6 +24,7 @@ import java.util.random.RandomGenerator;
 
 public final class LuckyBlockService {
     private static final NamespacedKey PORTABLE = new NamespacedKey("katzegames", "luckyjump_portable_block");
+    private static final NamespacedKey PORTABLE_MODEL = new NamespacedKey("katzegames", "luckyjump_portable_block_model");
 
     private final UUID roundId;
     private final LuckyDrops drops;
@@ -97,12 +98,29 @@ public final class LuckyBlockService {
         }
     }
 
-    public static void markPortable(ItemStack item) {
-        item.editPersistentDataContainer(tags -> tags.set(PORTABLE, PersistentDataType.BOOLEAN, true));
+    public static void markPortable(ItemStack item, String blockModel) {
+        item.editMeta(meta -> {
+            meta.getPersistentDataContainer().set(PORTABLE, PersistentDataType.BOOLEAN, true);
+            if (blockModel == null) return;
+            meta.setItemModel(NamespacedKey.fromString(blockModel));
+            meta.getPersistentDataContainer().set(PORTABLE_MODEL, PersistentDataType.STRING, blockModel);
+        });
     }
 
     public static boolean portable(ItemStack item) {
         return item != null && item.getType() == Material.SPONGE && item.getPersistentDataContainer().has(PORTABLE);
+    }
+
+    public static String portableModel(ItemStack item) {
+        return item == null ? null : item.getPersistentDataContainer().get(PORTABLE_MODEL, PersistentDataType.STRING);
+    }
+
+    public void registerPortable(Block block, String model) {
+        BlockMutationTracker.Position position = BlockMutationTracker.Position.of(block);
+        if (!originals.add(Objects.requireNonNull(position))) return;
+        var key = model == null ? null : NamespacedKey.fromString(model);
+        if (key != null) mutations.showLuckyBlock(position, key);
+        else showVariant(position);
     }
 
     public boolean registerDeathBlock(Block block, UUID lootId) {
@@ -153,10 +171,6 @@ public final class LuckyBlockService {
         var pack = mixed == null ? drops : mixed.at(roundId, shared == null ? position : shared).drops();
         applyReward(player, block.getLocation(), pack);
         return true;
-    }
-
-    public void openReward(Player player, Location origin) {
-        applyReward(player, origin, mixed == null ? drops : mixed.choose(random).drops());
     }
 
     private void applyReward(Player player, Location origin, LuckyDrops selectedPack) {

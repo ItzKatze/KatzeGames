@@ -211,6 +211,8 @@ public final class BlockMutationTracker {
         return isMutable(block) || block.isEmpty();
     }
 
+    public boolean mayPlace(Block block) {return withinBounds.test(block) && !specialProtected.test(block);}
+
     public boolean markPlaced(Block block) {
         if (!withinBounds.test(block) || specialProtected.test(block)) return false;
         return mutable.add(Position.of(block));

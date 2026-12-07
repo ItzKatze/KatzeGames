@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,6 +30,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.random.RandomGenerator;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 public final class OverpoweredLuckyDrops {
 
@@ -94,7 +96,7 @@ public final class OverpoweredLuckyDrops {
             List<Reward> rewards = new ArrayList<>();
             Set<String> notes = new java.util.LinkedHashSet<>();
             try {
-                collect(drop.action(), rewards, isItem, isBlock, structures, customItems, notes::add, wishes);
+                collect(drop.action(), rewards, isItem, isBlock, structures, customItems, visuals.blockModel(), notes::add, wishes);
                 double weight = drop.chance() == null ? 1 : drop.chance().doubleValue();
                 if (!rewards.isEmpty() && weight > 0 && Double.isFinite(weight)) {
                     Set<LegacyDropPlacement.Offset> footprint = new java.util.LinkedHashSet<>();
@@ -150,7 +152,7 @@ public final class OverpoweredLuckyDrops {
 
     private static void collect(LegacyLuckyBlockParser.Action action, List<Reward> rewards,
                                 Predicate<Material> isItem, Predicate<Material> isBlock, LegacyStructures structures,
-                                LegacyCustomItems customItems,
+                                LegacyCustomItems customItems, String blockModel,
                                 Consumer<String> compatibilityNote, Map<UUID, Consumer<LuckyDropContext>> wishes) {
         var fields = new LinkedHashMap<>(action.fields());
         String delay = fields.remove("delay");
@@ -164,7 +166,7 @@ public final class OverpoweredLuckyDrops {
                             (id, damage) -> contextualMaterial(customItems, id, damage),
                             child -> {
                                 List<Reward> actions = new ArrayList<>();
-                                collect(child, actions, isItem, isBlock, structures, customItems, compatibilityNote, wishes);
+                                collect(child, actions, isItem, isBlock, structures, customItems, blockModel, compatibilityNote, wishes);
                                 return context -> actions.forEach(reward -> reward.apply(context));
                             }, wishes, customItems.namespace())));
                 } else if (fields.isEmpty()) {
@@ -173,7 +175,7 @@ public final class OverpoweredLuckyDrops {
                     for (var child : action.children()) {
                         List<Reward> part = new ArrayList<>();
                         try {
-                            collect(child, part, isItem, isBlock, structures, customItems, compatibilityNote, wishes);
+                            collect(child, part, isItem, isBlock, structures, customItems, blockModel, compatibilityNote, wishes);
                             outcomes.addAll(part);
                             substantive |= !part.isEmpty() && !cosmetic(child.type());
                         } catch (IllegalArgumentException exception) {
@@ -192,7 +194,7 @@ public final class OverpoweredLuckyDrops {
                     for (var child : action.children()) {
                         List<Reward> choice = new ArrayList<>();
                         try {
-                            collect(child, choice, isItem, isBlock, structures, customItems, compatibilityNote, wishes);
+                            collect(child, choice, isItem, isBlock, structures, customItems, blockModel, compatibilityNote, wishes);
                             if (!choice.isEmpty()) choices.add(new EventReward(context -> choice.forEach(reward -> reward.apply(context))));
                         } catch (IllegalArgumentException exception) {
                             rejected = exception;
@@ -211,7 +213,8 @@ public final class OverpoweredLuckyDrops {
                 if (!ITEM_FIELDS.containsAll(fields.keySet())) throw new IllegalArgumentException("Unsupported item action fields");
                 String id = fields.get("ID");
                 var custom = customItems.get(id);
-                if (isLuckyBlockId(id)) compatibilityNote.accept("Portable lucky block rolls the active archive");
+                boolean lucky = isLuckyBlockId(id);
+                if (lucky) compatibilityNote.accept("Portable lucky block rolls the active archive");
                 else if (luckyEquipment(id) != null) compatibilityNote.accept("Lucky equipment uses a vanilla carrier with imported metadata");
                 if ("lootplusplus:loot_chest".equalsIgnoreCase(id)) compatibilityNote.accept("Loot++ chest opens with its modern vanilla loot table");
                 if ("potioncore:custom_potion".equalsIgnoreCase(id)) compatibilityNote.accept("PotionCore potion effects use their available vanilla equivalents");
@@ -225,7 +228,8 @@ public final class OverpoweredLuckyDrops {
                 int max = ranged ? Integer.parseInt(random.group(2)) : Integer.parseInt(fields.getOrDefault("maxAmount", Integer.toString(min)));
                 if (min < 1 || min > max || max > 4096) throw new IllegalArgumentException("Unsupported amount");
                 outcomes.add(new ItemReward(items, min, max, LegacyItemMetadata.parse(fields.get("NBTTag")), fallbackName(id, custom), custom,
-                        LegacyEntityActions.position(fields), Boolean.parseBoolean(fields.getOrDefault("reinitialize", "false"))));
+                        LegacyEntityActions.position(fields), Boolean.parseBoolean(fields.getOrDefault("reinitialize", "false")),
+                        lucky ? blockModel : null));
             }
             case "block", "fill" -> {
                 if (!BLOCK_FIELDS.containsAll(fields.keySet())) throw new IllegalArgumentException("Unsupported block action fields");
@@ -257,7 +261,8 @@ public final class OverpoweredLuckyDrops {
                             (id, damage) -> contextualItem(customItems, id, damage),
                             (id, damage) -> contextualMaterial(customItems, id, damage), compatibilityNote);
                 }
-                outcomes.add(new BlockReward(blocks, width, height, depth, custom, LegacyEntityActions.position(fields), repetitions, tile, lucky));
+                outcomes.add(new BlockReward(blocks, width, height, depth, custom, LegacyEntityActions.position(fields), repetitions, tile, lucky,
+                        lucky ? blockModel : null));
             }
             default -> outcomes.add(new EventReward(LegacyEventActions.compile(action.type(), fields, isBlock, structures, compatibilityNote,
                     (id, damage) -> contextualItem(customItems, id, damage), (id, damage) -> contextualMaterial(customItems, id, damage), customItems::get)));
@@ -271,11 +276,23 @@ public final class OverpoweredLuckyDrops {
 
     private static boolean cosmetic(String type) {return Set.of("nothing", "message", "particle", "sound").contains(type);}
 
-    private static String fallbackName(String id, LegacyCustomItems.Definition custom) {
+    static String fallbackName(String id, LegacyCustomItems.Definition custom) {
         if (custom != null) return custom.name();
-        if (isLuckyBlockId(id)) return "Lucky Block • Right-click to open";
-        if ("lootplusplus:loot_chest".equalsIgnoreCase(id)) return "Loot Chest • Right-click to open";
+        if (isLuckyBlockId(id)) return luckyBlockName(id);
+        if ("lootplusplus:loot_chest".equalsIgnoreCase(id)) return "Loot Chest • Place it, then open it";
         return id.startsWith("lootplusplus:") ? id.substring("lootplusplus:".length()).replace('_', ' ') : null;
+    }
+
+    private static String luckyBlockName(String raw) {
+        String variant = raw.strip().toLowerCase(Locale.ROOT)
+                .replaceFirst("^lucky:", "").replaceFirst("^lucky_block_?", "").replaceFirst("_?lucky_block$", "");
+        String words = Arrays.stream(variant.split("_")).filter(token -> !token.isBlank()).map(OverpoweredLuckyDrops::titleCase)
+                .collect(Collectors.joining(" "));
+        return words.isEmpty() ? "LuckyBlock" : words + " LuckyBlock";
+    }
+
+    private static String titleCase(String token) {
+        return Character.toUpperCase(token.charAt(0)) + token.substring(1).toLowerCase(Locale.ROOT);
     }
 
     private static ItemStack contextualItem(LegacyCustomItems customItems, String id, String damage) {
@@ -389,7 +406,8 @@ public final class OverpoweredLuckyDrops {
     }
 
     private record ItemReward(LegacyVanillaMaterials.Variants<LegacyVanillaMaterials.Item> item, int min, int max, LegacyItemMetadata metadata, String name,
-                              LegacyCustomItems.Definition custom, LegacyEntityActions.Position position, boolean reroll) implements Reward {
+                              LegacyCustomItems.Definition custom, LegacyEntityActions.Position position, boolean reroll,
+                              String blockModel) implements Reward {
 
         List<ItemStack> items(RandomGenerator random) {
             List<ItemStack> items = new ArrayList<>();
@@ -405,7 +423,7 @@ public final class OverpoweredLuckyDrops {
         }
 
         private ItemStack roll(RandomGenerator random) {
-            return itemTemplate(item.roll(random).stack(), metadata, name, custom, random);
+            return itemTemplate(item.roll(random).stack(blockModel), metadata, name, custom, random);
         }
 
         private static void append(List<ItemStack> items, ItemStack template, int remaining) {
@@ -430,8 +448,20 @@ public final class OverpoweredLuckyDrops {
 
     private record BlockReward(LegacyVanillaMaterials.Variants<LegacyVanillaMaterials.Block> blocks, int width, int height, int depth,
                                LegacyCustomItems.Definition custom, LegacyEntityActions.Position position,
-                               LegacyEntityActions.IntRange repetitions, BiConsumer<BlockState, LuckyDropContext> tile, boolean lucky) implements Reward {
+                               LegacyEntityActions.IntRange repetitions, BiConsumer<BlockState, LuckyDropContext> tile, boolean lucky,
+                               String blockModel) implements Reward {
         Material material() {return blocks.first().material();}
+
+        ItemStack icon() {
+            if (lucky) {
+                var icon = new ItemStack(Material.SPONGE);
+                LuckyBlockService.markPortable(icon, blockModel);
+                return icon;
+            }
+            if (!material().isItem()) return null;
+            return custom == null ? new ItemStack(material())
+                    : itemTemplate(new ItemStack(material()), LegacyItemMetadata.parse(null), custom.name(), custom);
+        }
 
         @Override public void apply(LuckyDropContext context) {
             int count = repetitions.roll(context.random());
@@ -463,7 +493,7 @@ public final class OverpoweredLuckyDrops {
             }
             if (!material.isItem()) throw new IllegalStateException("Legacy block drop has no complete placement in its lane");
             ItemStack reward = drop == null ? new ItemStack(material) : drop;
-            if (lucky) LuckyBlockService.markPortable(reward);
+            if (lucky) LuckyBlockService.markPortable(reward, blockModel);
             int remaining = shape.size();
             while (remaining > 0) {
                 var stack = reward.clone();
@@ -492,10 +522,7 @@ public final class OverpoweredLuckyDrops {
         }
 
         @Override public ItemStack testIcon(RandomGenerator random) {
-            if (rewards.getFirst() instanceof BlockReward block && block.material().isItem()) {
-                if (block.custom() == null) return new ItemStack(block.material());
-                return itemTemplate(new ItemStack(block.material()), LegacyItemMetadata.parse(null), block.custom().name(), block.custom());
-            }
+            if (rewards.getFirst() instanceof BlockReward block && block.icon() != null) return block.icon();
             return new ItemStack(Material.SPONGE);
         }
     }

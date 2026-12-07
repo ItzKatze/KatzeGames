@@ -143,6 +143,14 @@ class OverpoweredLuckyDropsTest {
     }
 
     @Test
+    void namesPortableLuckyBlocksAfterTheirBlockIdVariant() {
+        assertEquals("LuckyBlock", OverpoweredLuckyDrops.fallbackName("lucky:lucky_block", null));
+        assertEquals("Mars LuckyBlock", OverpoweredLuckyDrops.fallbackName("lucky:lucky_block_mars", null));
+        assertEquals("Inner Good LuckyBlock", OverpoweredLuckyDrops.fallbackName("lucky:lucky_block_inner_good", null));
+        assertEquals("Golden LuckyBlock", OverpoweredLuckyDrops.fallbackName("lucky:golden_lucky_block", null));
+    }
+
+    @Test
     void readsOverpoweredItemMetadata() {
         var metadata = LegacyItemMetadata.parse("""
                 (display=(Name="Old Sword",Lore=["One, two","Three"]),Unbreakable=true,ench=[(id=16,lvl=10)],\

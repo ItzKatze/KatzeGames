@@ -36,6 +36,7 @@ import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 
 import java.util.HashSet;
@@ -43,6 +44,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -57,12 +59,15 @@ public final class LuckyJumpProtectionListener implements Listener {
     private final Predicate<Block> special;
     private final BiPredicate<Player, Block> open;
     private final TravelPermission travel;
+    private final Predicate<ItemStack> portableBlock;
+    private final BiConsumer<Block, ItemStack> placedPortableBlock;
     private final Set<UUID> correctingVehicles = new HashSet<>();
 
     public LuckyJumpProtectionListener(
             BlockMutationTracker mutations, Predicate<World> owned, Predicate<Player> participant,
             BooleanSupplier running, BooleanSupplier racePhase, Predicate<Block> special,
-            BiPredicate<Player, Block> open, TravelPermission travel
+            BiPredicate<Player, Block> open, TravelPermission travel,
+            Predicate<ItemStack> portableBlock, BiConsumer<Block, ItemStack> placedPortableBlock
     ) {
         this.mutations = Objects.requireNonNull(mutations);
         this.owned = Objects.requireNonNull(owned);
@@ -72,6 +77,8 @@ public final class LuckyJumpProtectionListener implements Listener {
         this.special = Objects.requireNonNull(special);
         this.open = Objects.requireNonNull(open);
         this.travel = Objects.requireNonNull(travel);
+        this.portableBlock = Objects.requireNonNull(portableBlock);
+        this.placedPortableBlock = Objects.requireNonNull(placedPortableBlock);
     }
 
     static boolean blocksRaceInventoryAction(boolean topSlot, String action) {
@@ -125,7 +132,22 @@ public final class LuckyJumpProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void placeBlock(BlockPlaceEvent event) {
-        if (owns(event.getBlock())) event.setCancelled(true);
+        if (!owns(event.getBlock())) return;
+        if (mayPlacePortableBlock(event)) return;
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void afterPlace(BlockPlaceEvent event) {
+        Block block = event.getBlock();
+        ItemStack item = event.getItemInHand();
+        if (!owns(block) || !portableBlock.test(item)) return;
+        if (!mutations.markPlaced(block)) return;
+        placedPortableBlock.accept(block, item);
+    }
+
+    private boolean mayPlacePortableBlock(BlockPlaceEvent event) {
+        return portableBlock.test(event.getItemInHand()) && mayAct(event.getPlayer()) && mutations.mayPlace(event.getBlock());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

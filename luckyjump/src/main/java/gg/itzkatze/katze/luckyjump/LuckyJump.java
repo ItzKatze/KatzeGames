@@ -32,10 +32,6 @@ import org.bukkit.block.Block;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.block.Action;
-import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -114,7 +110,7 @@ public final class LuckyJump implements Challenge, Listener {
     final LuckyJumpProtectionListener protection = new LuckyJumpProtectionListener(
             game.mutations, game.worlds::owns,
             game::canInteract, () -> game.running() && !game.transitioning, game::race, block -> game.blocks != null && game.blocks.isProtected(block),
-            game::open, game::allowsTravel
+            game::open, game::allowsTravel, this::placeablePortableBlock, this::registerPlacedPortableBlock
     );
 
     public LuckyJump() {game.raceListener = raceListener;}
@@ -146,23 +142,17 @@ public final class LuckyJump implements Challenge, Listener {
     @Override
     public @NotNull List<Listener> getListeners() {
         return List.of(raceListener, combatListener, protection, game.mobs, pack, tntBow, workstations, stars, throwableMilk, paralysisPotion,
-                legacyItems, legacyWells, legacyEntityProtection, legacyBlockRecipes, this);
+                legacyItems, legacyWells, legacyEntityProtection, legacyBlockRecipes);
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST)
-    public void openPortableBlock(PlayerInteractEvent event) {
-        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        if (event.isCancelled() && event.getAction() != Action.RIGHT_CLICK_AIR) return;
-        var player = event.getPlayer();
-        var hand = event.getHand();
-        if (hand == null) return;
-        var item = player.getInventory().getItem(hand);
-        if ((!LuckyBlockService.portable(item) && !LegacyLootChest.portable(item)) || !canUseLegacyItems(player) || game.blocks == null
-                || !game.worlds.withinBounds(player.getLocation().getBlock())) return;
-        event.setCancelled(true);
-        player.getInventory().setItem(hand, item.getAmount() == 1 ? null : item.asQuantity(item.getAmount() - 1));
-        if (LegacyLootChest.portable(item)) LegacyLootChest.open(player, item);
-        else game.blocks.openReward(player, player.getLocation().getBlock().getLocation());
+    private boolean placeablePortableBlock(ItemStack item) {
+        return game.blocks != null && (LuckyBlockService.portable(item) || LegacyLootChest.portable(item));
+    }
+
+    private void registerPlacedPortableBlock(Block block, ItemStack item) {
+        if (game.blocks == null) return;
+        if (LuckyBlockService.portable(item)) game.blocks.registerPortable(block, LuckyBlockService.portableModel(item));
+        else LegacyLootChest.place(block, item);
     }
 
     @Override

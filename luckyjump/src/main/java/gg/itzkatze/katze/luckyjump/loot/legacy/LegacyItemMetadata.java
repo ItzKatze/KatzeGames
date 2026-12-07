@@ -34,6 +34,10 @@ record LegacyItemMetadata(String name, List<String> lore, boolean unbreakable, L
             "generic.movementSpeed", "movement_speed", "generic.knockbackResistance", "knockback_resistance"
     );
 
+    static String enchantmentKey(String raw) {
+        return raw != null && raw.matches("\\d+") ? ENCHANTMENTS.get(Integer.parseInt(raw)) : null;
+    }
+
     static LegacyItemMetadata parse(String source) {
         Map<String, String> tags = compound(source);
         if (tags.containsKey("NBTTag")) {
