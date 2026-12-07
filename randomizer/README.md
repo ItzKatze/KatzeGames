@@ -29,4 +29,6 @@ Remember useful sources and share them with players who use the same replacement
 | Shared replacements | Give everyone the same replacements; turn off for personal replacements. | On      |
 | Team replacements   | Give each team its own replacements, overriding shared replacements.     | Off     |
 
+Server owners: after each round, the newest round's replacements are saved to `katze_data/randomizer_history.json` for review.
+
 [Back to KatzeGames](../README.md)

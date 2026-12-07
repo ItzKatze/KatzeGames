@@ -117,8 +117,8 @@ public class GameLifecycleManager implements Listener {
                 SpectatorManager.enterSpectatorMode(player.getPlayer());
             } else {
                 player.getPlayer().setGameMode(GameMode.SURVIVAL);
-                player.getPlayer().setStatistic(Statistic.TIME_SINCE_REST, 0);
             }
+            player.getPlayer().setStatistic(Statistic.TIME_SINCE_REST, 0);
             player.getPlayer().getInventory().clear();
             player.getPlayer().setHealth(20);
             player.getPlayer().setSaturation(20);

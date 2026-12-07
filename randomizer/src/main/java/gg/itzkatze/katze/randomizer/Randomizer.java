@@ -6,6 +6,7 @@ import gg.itzkatze.katze.commands.framework.KatzeCommand;
 import gg.itzkatze.katze.configuration.ChallengeSettingsManager;
 import gg.itzkatze.katze.configuration.Setting;
 import gg.itzkatze.katze.configuration.states.SettingStateType;
+import gg.itzkatze.katze.game.entry.GameEntryService;
 import gg.itzkatze.katze.gui.KatzeGUI;
 import gg.itzkatze.katze.randomizer.gui.RandomizerSettingsGUI;
 import org.bukkit.event.Listener;
@@ -14,10 +15,12 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 public class Randomizer implements Challenge {
 
     private final RandomizerGameListener gameListener = new RandomizerGameListener();
+    private UUID archivedRoundId;
     private final ChallengeSettingsManager settingsManager =
             new ChallengeSettingsManager(this, RandomizerSettings.RandomizerSetting.class, this::onSettingChanged);
 
@@ -42,7 +45,14 @@ public class Randomizer implements Challenge {
     }
 
     @Override
+    public void onGameStart() {
+        archivedRoundId = GameEntryService.get().currentRoundId();
+    }
+
+    @Override
     public void onGameReset() {
+        gameListener.archiveHistory(archivedRoundId);
+        archivedRoundId = null;
         gameListener.resetMappings();
     }
 

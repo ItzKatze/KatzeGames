@@ -114,6 +114,12 @@ public class RandomizerGameListener implements Listener {
         if (data != null) mappings.load(data);
     }
 
+    void archiveHistory(UUID roundId) {
+        RandomizerMappings.SaveData data = mappings.save();
+        if (!RandomizerHistory.hasMappings(data)) return;
+        RandomizerHistory.archive(roundId, data);
+    }
+
     public void resetMappings() {
         mappings.clear();
         explosionDrops.clear();
