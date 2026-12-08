@@ -3,6 +3,7 @@ package gg.itzkatze.katze.lobby.cosmetics;
 import gg.itzkatze.katze.lobby.leaderbord.LeaderboardMetric;
 import gg.itzkatze.katze.player.data.PlayerDataStore;
 import gg.itzkatze.katze.player.data.PlayerProfile;
+import com.google.gson.Gson;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -25,6 +26,7 @@ import java.util.function.Predicate;
 public final class CosmeticStore {
 
     private static final Logger logger = LoggerFactory.getLogger("KatzeGames/" + CosmeticStore.class.getSimpleName());
+    private static final Gson GSON = new Gson();
     private static final int SHORT_ID_LENGTH = 8;
 
     private static @Nullable CosmeticStore installed;
@@ -42,7 +44,11 @@ public final class CosmeticStore {
         this.data = data;
         this.catalog = catalog;
         this.clock = clock;
-        data.profiles().values().forEach(profile -> profile.cosmetics().normalize(catalog));
+        data.profiles().values().forEach(profile -> {
+            CosmeticProfile parsed = parse(profile);
+            parsed.normalize(catalog);
+            serialize(profile, parsed);
+        });
     }
 
     public static @NotNull CosmeticStore get() {
@@ -58,6 +64,15 @@ public final class CosmeticStore {
 
     public static void load() {
         install(new CosmeticStore(PlayerDataStore.get(), CosmeticCatalog.standard()));
+    }
+
+    public static @NotNull CosmeticProfile parse(@NotNull PlayerProfile profile) {
+        CosmeticProfile parsed = GSON.fromJson(profile.cosmetics(), CosmeticProfile.class);
+        return parsed == null ? new CosmeticProfile() : parsed;
+    }
+
+    public static void serialize(@NotNull PlayerProfile profile, @NotNull CosmeticProfile cosmetics) {
+        profile.setCosmetics(GSON.toJsonTree(cosmetics).getAsJsonObject());
     }
 
     public @NotNull CosmeticCatalog catalog() {
@@ -114,7 +129,10 @@ public final class CosmeticStore {
     }
 
     public void equipRandom(@NotNull Player player, @NotNull CosmeticCategory category) {
-        profile(player).equipRandom(category, catalog);
+        PlayerProfile stored = data.profile(player.getUniqueId(), player.getName());
+        CosmeticProfile parsed = parse(stored);
+        parsed.equipRandom(category, catalog);
+        serialize(stored, parsed);
         data.markDirty();
     }
 
@@ -174,71 +192,92 @@ public final class CosmeticStore {
     }
 
     public void recordLanding(@NotNull Player player, int runScore, int pointsToGain) {
-        CosmeticProfile profile = profile(player);
-        int before = profile.getPoints();
-        profile.recordLanding(runScore, pointsToGain);
+        PlayerProfile stored = data.profile(player.getUniqueId(), player.getName());
+        CosmeticProfile parsed = parse(stored);
+        int before = parsed.getPoints();
+        parsed.recordLanding(runScore, pointsToGain);
+        serialize(stored, parsed);
         data.markDirty();
 
-        if (profile.getPoints() != before) {
+        if (parsed.getPoints() != before) {
             notifyBalance(player.getUniqueId());
         }
     }
 
     public boolean openCases(@NotNull Player player, int price, int count) {
-        CosmeticProfile profile = cosmetics(player.getUniqueId());
-        if (profile == null) return false;
+        PlayerProfile stored = data.find(player.getUniqueId());
+        if (stored == null) return false;
 
-        int before = profile.getPoints();
-        if (!profile.openCases(price, count)) return false;
+        CosmeticProfile parsed = parse(stored);
+        int before = parsed.getPoints();
+        if (!parsed.openCases(price, count)) return false;
 
-        changed(player, profile, before);
+        serialize(stored, parsed);
+        changed(player, parsed, before);
         return true;
     }
 
     public void rememberCaseCount(@NotNull Player player, int count) {
-        profile(player).rememberCaseCount(count);
+        PlayerProfile stored = data.profile(player.getUniqueId(), player.getName());
+        CosmeticProfile parsed = parse(stored);
+        parsed.rememberCaseCount(count);
+        serialize(stored, parsed);
         data.markDirty();
     }
 
     public void addPoints(@NotNull Player player, int amount) {
         if (amount <= 0) return;
 
-        CosmeticProfile profile = profile(player);
-        int before = profile.getPoints();
-        profile.addPoints(amount);
-        changed(player, profile, before);
+        PlayerProfile stored = data.profile(player.getUniqueId(), player.getName());
+        CosmeticProfile parsed = parse(stored);
+        int before = parsed.getPoints();
+        parsed.addPoints(amount);
+        serialize(stored, parsed);
+        changed(player, parsed, before);
     }
 
     public boolean winCosmetic(@NotNull Player player, @NotNull Cosmetic cosmetic, int refund) {
-        CosmeticProfile profile = profile(player);
-        int before = profile.getPoints();
-        boolean won = profile.winCosmetic(cosmetic, refund);
-        changed(player, profile, before);
+        PlayerProfile stored = data.profile(player.getUniqueId(), player.getName());
+        CosmeticProfile parsed = parse(stored);
+        int before = parsed.getPoints();
+        boolean won = parsed.winCosmetic(cosmetic, refund);
+        serialize(stored, parsed);
+        changed(player, parsed, before);
         return won;
     }
 
     public int addEventPoints(@NotNull Player player, int amount) {
-        CosmeticProfile profile = profile(player);
-        int before = profile.getPoints();
-        int applied = profile.addEventPoints(amount);
-        changed(player, profile, before);
+        PlayerProfile stored = data.profile(player.getUniqueId(), player.getName());
+        CosmeticProfile parsed = parse(stored);
+        int before = parsed.getPoints();
+        int applied = parsed.addEventPoints(amount);
+        serialize(stored, parsed);
+        changed(player, parsed, before);
         return applied;
     }
 
     public boolean equip(@NotNull Player player, @NotNull Cosmetic cosmetic) {
-        CosmeticProfile profile = cosmetics(player.getUniqueId());
-        if (profile == null || !profile.equip(cosmetic, catalog)) return false;
+        PlayerProfile stored = data.find(player.getUniqueId());
+        if (stored == null) return false;
 
+        CosmeticProfile parsed = parse(stored);
+        if (!parsed.equip(cosmetic, catalog)) return false;
+
+        serialize(stored, parsed);
         data.profile(player.getUniqueId(), player.getName());
         data.markDirty();
         return true;
     }
 
     public void unequip(@NotNull Player player, @NotNull CosmeticCategory category) {
-        CosmeticProfile profile = cosmetics(player.getUniqueId());
-        if (profile == null || (profile.equipped(category, catalog).isEmpty() && !profile.isRandom(category))) return;
+        PlayerProfile stored = data.find(player.getUniqueId());
+        if (stored == null) return;
 
-        profile.unequip(category, catalog);
+        CosmeticProfile parsed = parse(stored);
+        if (parsed.equipped(category, catalog).isEmpty() && !parsed.isRandom(category)) return;
+
+        parsed.unequip(category, catalog);
+        serialize(stored, parsed);
         data.profile(player.getUniqueId(), player.getName());
         data.markDirty();
     }
@@ -249,11 +288,7 @@ public final class CosmeticStore {
 
     private @Nullable CosmeticProfile cosmetics(@NotNull UUID player) {
         PlayerProfile profile = data.find(player);
-        return profile == null ? null : profile.cosmetics();
-    }
-
-    private @NotNull CosmeticProfile profile(@NotNull Player player) {
-        return data.profile(player.getUniqueId(), player.getName()).cosmetics();
+        return profile == null ? null : parse(profile);
     }
 
     private static @NotNull Comparator<Map.Entry<UUID, PlayerProfile>> boardOrder(@NotNull LeaderboardMetric metric) {

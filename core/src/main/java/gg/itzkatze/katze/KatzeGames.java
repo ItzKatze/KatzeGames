@@ -35,16 +35,8 @@ import gg.itzkatze.katze.level.LevelStore;
 import gg.itzkatze.katze.level.LevelUpNotice;
 import gg.itzkatze.katze.level.PlaytimeXp;
 import gg.itzkatze.katze.level.XpDigest;
-import gg.itzkatze.katze.lobby.LobbyExperienceBar;
-import gg.itzkatze.katze.lobby.LobbyManager;
-import gg.itzkatze.katze.lobby.PointsSidebar;
-import gg.itzkatze.katze.lobby.cosmetics.ClientModHint;
-import gg.itzkatze.katze.lobby.cosmetics.CosmeticStore;
-import gg.itzkatze.katze.lobby.cosmetics.MusicChannel;
-import gg.itzkatze.katze.lobby.cosmetics.MusicManager;
-import gg.itzkatze.katze.lobby.cosmetics.cases.CaseFireworkGuard;
-import gg.itzkatze.katze.lobby.cosmetics.cases.CaseRollGui;
-import gg.itzkatze.katze.lobby.jumpandrun.EventBlock;
+import gg.itzkatze.katze.lobbyservice.LobbyBootstrap;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
 import gg.itzkatze.katze.player.AfkTracker;
 import gg.itzkatze.katze.player.data.PlayerDataStore;
 import gg.itzkatze.katze.replay.ReplayService;
@@ -63,6 +55,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.reflections.Reflections;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,7 +63,10 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -80,6 +76,7 @@ public final class KatzeGames extends JavaPlugin {
     private static KatzeGames instance;
     private final PauseManager pauseManager = new PauseManager();
     private AchievementSampler achievementSampler;
+    private @Nullable LobbyBootstrap lobbyBootstrap;
 
     public static KatzeGames get() {
         return instance;
@@ -109,14 +106,10 @@ public final class KatzeGames extends JavaPlugin {
         ReplayService.install(this);
         installTimerEngine();
         PlayerDataStore.load();
-        CosmeticStore.load();
-        MusicChannel.register(this);
         LevelStore.load();
         AchievementService.load();
         achievementSampler = new AchievementSampler(AchievementService.get());
         getServer().getPluginManager().registerEvents(new AchievementGameplayListener(AchievementService.get(), achievementSampler), this);
-        PointsSidebar.install(CosmeticStore.get(), LevelStore.get());
-        new LobbyExperienceBar(LevelStore.get()).start(this);
         LevelUpNotice.install(LevelStore.get());
 
         loopThroughPackage("gg.itzkatze.katze.commands", KatzeCommand.class)
@@ -134,10 +127,6 @@ public final class KatzeGames extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new GameLifecycleManager(), this);
         getServer().getPluginManager().registerEvents(new GlobalGameplayListener(), this);
-        getServer().getPluginManager().registerEvents(new LobbyManager(), this);
-        getServer().getPluginManager().registerEvents(new CaseFireworkGuard(), this);
-        getServer().getPluginManager().registerEvents(new ClientModHint(), this);
-        LobbyManager.loadIslands();
         getServer().getPluginManager().registerEvents(new TeamChatManager(), this);
         getServer().getPluginManager().registerEvents(new LevelChat(), this);
         SpectatorListener spectatorListener = new SpectatorListener();
@@ -155,8 +144,9 @@ public final class KatzeGames extends JavaPlugin {
         SessionPersistence.restore();
         GameWorldManager.initialize();
         ReplayService.get().recoverWorlds();
-        LobbyManager.createLobbyIfNeeded();
-        Location limboSpawn = LobbyManager.getSpawn();
+        lobbyBootstrap = discoverLobbyBootstrap();
+        lobbyBootstrap.onPluginEnable();
+        Location limboSpawn = LobbyService.getSpawn();
         if (limboSpawn == null) throw new IllegalStateException("No safe limbo spawn is available");
         LimboListener limbo = new LimboListener(limboSpawn);
         GameEntryService entries = GameEntryService.get();
@@ -183,9 +173,7 @@ public final class KatzeGames extends JavaPlugin {
         SignInput.closeAll();
         pauseManager.shutdown();
         StructureScanner.clear();
-        MusicManager.releaseAll();
-        CaseRollGui.finishAllSilently();
-        EventBlock.finishAllSilently();
+        if (lobbyBootstrap != null) lobbyBootstrap.onPluginDisable();
         if (achievementSampler != null) {
             achievementSampler.stop();
             AchievementService.get().retryPending();
@@ -244,6 +232,14 @@ public final class KatzeGames extends JavaPlugin {
 
     public static void broadcast(Component message) {
         Bukkit.getServer().sendMessage(message);
+    }
+
+    private LobbyBootstrap discoverLobbyBootstrap() {
+        List<LobbyBootstrap> found = new ArrayList<>();
+        ServiceLoader.load(LobbyBootstrap.class).forEach(found::add);
+        if (found.isEmpty()) loopThroughPackage("gg.itzkatze.katze", LobbyBootstrap.class).forEach(found::add);
+        if (found.isEmpty()) throw new IllegalStateException("No LobbyBootstrap implementation found on the classpath");
+        return found.getFirst();
     }
 
     public static <T> Stream<T> loopThroughPackage(String packageName, Class<T> clazz) {

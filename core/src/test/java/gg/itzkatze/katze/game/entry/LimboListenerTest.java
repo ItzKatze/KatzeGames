@@ -1,6 +1,8 @@
 package gg.itzkatze.katze.game.entry;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
+import gg.itzkatze.katze.player.KatzePlayer;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import org.bukkit.Location;
@@ -35,6 +37,8 @@ import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -43,6 +47,19 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class LimboListenerTest {
+
+    @BeforeEach void installSpawnHandler() {
+        LobbyService.install(new LobbyService.Handler() {
+            @Override public void ensureLobby() {}
+            @Override public Location getSpawn() { return null; }
+            @Override public boolean isActive() { return false; }
+            @Override public void onPlayerJoin(KatzePlayer player) {}
+            @Override public void onGameStart() {}
+        });
+    }
+
+    @AfterEach void uninstallSpawnHandler() { LobbyService.install(null); }
+
     @Test void initialSpawnUsesLimbo() {
         UUID id = UUID.randomUUID();
         World world = (World) Proxy.newProxyInstance(World.class.getClassLoader(), new Class<?>[]{World.class},

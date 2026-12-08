@@ -5,7 +5,7 @@ import gg.itzkatze.katze.challenges.ChallengeManager;
 import gg.itzkatze.katze.challenges.ChallengeRegistry;
 import gg.itzkatze.katze.challenges.ChallengeType;
 import gg.itzkatze.katze.game.GameWorldDirectory;
-import gg.itzkatze.katze.lobby.LobbyManager;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
 import gg.itzkatze.katze.results.BattleResultsStore;
 import gg.itzkatze.katze.results.SavedBattle;
 import gg.itzkatze.katze.scoreboard.ScoreboardManager;
@@ -67,7 +67,7 @@ public final class ReplayService {
 
         boolean restore(Player player) {
             World target = Bukkit.getWorld(NamespacedKey.fromString(world));
-            Location location = target == null || isReplayWorld(target) ? LobbyManager.getSpawn() : new Location(target, x, y, z, yaw, pitch);
+            Location location = target == null || isReplayWorld(target) ? LobbyService.getSpawn() : new Location(target, x, y, z, yaw, pitch);
             if (location == null) return false;
             if (player.getGameMode() == GameMode.SPECTATOR) player.setSpectatorTarget(null);
             if (!player.teleport(location)) return false;

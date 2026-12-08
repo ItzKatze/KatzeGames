@@ -1,6 +1,7 @@
 package gg.itzkatze.katze.lobby.leaderbord;
 
 import gg.itzkatze.katze.level.LevelCurve;
+import gg.itzkatze.katze.lobby.cosmetics.CosmeticStore;
 import gg.itzkatze.katze.player.data.PlayerProfile;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -10,10 +11,10 @@ import java.util.function.ToIntFunction;
 
 public enum LeaderboardMetric {
 
-    LIFETIME_POINTS(profile -> profile.cosmetics().getEarned()),
-    BEST_RUN(profile -> profile.cosmetics().getBest()),
-    CURRENT_POINTS(profile -> profile.cosmetics().getPoints()),
-    CASES_OPENED(profile -> profile.cosmetics().getCasesOpened()),
+    LIFETIME_POINTS(profile -> CosmeticStore.parse(profile).getEarned()),
+    BEST_RUN(profile -> CosmeticStore.parse(profile).getBest()),
+    CURRENT_POINTS(profile -> CosmeticStore.parse(profile).getPoints()),
+    CASES_OPENED(profile -> CosmeticStore.parse(profile).getCasesOpened()),
     LEVEL(profile -> LevelCurve.levelFor(profile.xp()));
 
     private final ToIntFunction<PlayerProfile> reader;

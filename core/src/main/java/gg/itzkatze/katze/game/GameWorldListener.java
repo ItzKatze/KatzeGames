@@ -1,7 +1,7 @@
 package gg.itzkatze.katze.game;
 
 import gg.itzkatze.katze.challenges.ChallengeManager;
-import gg.itzkatze.katze.lobby.LobbyManager;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
 import gg.itzkatze.katze.game.entry.GameEntryService;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -80,8 +80,8 @@ public final class GameWorldListener implements Listener {
     public void onRespawn(PlayerRespawnEvent event) {
         if (!ChallengeManager.isGameStarted() || (GameWorldManager.isLimbo(event.getPlayer().getWorld())
                 && !GameEntryService.get().isPlaying(event.getPlayer().getUniqueId()))) {
-            LobbyManager.createLobbyIfNeeded();
-            Location spawn = LobbyManager.getSpawn();
+            LobbyService.ensureLobby();
+            Location spawn = LobbyService.getSpawn();
             if (spawn != null) event.setRespawnLocation(spawn);
         } else if (!GameWorldManager.getWorlds().contains(event.getRespawnLocation().getWorld())) {
             event.setRespawnLocation(GameWorldManager.getWorld().getSpawnLocation());

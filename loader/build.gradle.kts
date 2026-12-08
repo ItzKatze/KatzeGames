@@ -27,6 +27,7 @@ repositories {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":lobby"))
     implementation(project(":forcebattle"))
     implementation(project(":allitems"))
     implementation(project(":deathswap"))

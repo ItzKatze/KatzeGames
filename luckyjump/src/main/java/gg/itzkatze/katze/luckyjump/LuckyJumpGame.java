@@ -7,6 +7,7 @@ import gg.itzkatze.katze.game.entry.GameEntryService;
 import gg.itzkatze.katze.game.entry.LeaveReason;
 import gg.itzkatze.katze.game.entry.SavedGamePlayerState;
 import gg.itzkatze.katze.level.LevelStore;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
 import gg.itzkatze.katze.luckyjump.arena.ArenaCatalog;
 import gg.itzkatze.katze.luckyjump.arena.ArenaDefinition;
 import gg.itzkatze.katze.luckyjump.course.CourseAssets;
@@ -590,7 +591,7 @@ final class LuckyJumpGame {
             if (player.isDead()) continue;
             if (!GameEntryService.get().isPlaying(id)) {
                 if (GameEntryService.get().isViewing(id)) {
-                    Location lobby = gg.itzkatze.katze.lobby.LobbyManager.getSpawn();
+                    Location lobby = LobbyService.getSpawn();
                     if (lobby != null) authorized.put(id, lobby);
                     try {GameEntryService.get().enterLimbo(player, LeaveReason.LIMBO);} finally {authorized.remove(id);}
                 }

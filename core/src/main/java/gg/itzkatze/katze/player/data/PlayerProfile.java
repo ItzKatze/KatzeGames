@@ -1,8 +1,8 @@
 package gg.itzkatze.katze.player.data;
 
+import com.google.gson.JsonObject;
 import com.google.gson.annotations.SerializedName;
 import gg.itzkatze.katze.achievements.AchievementProfile;
-import gg.itzkatze.katze.lobby.cosmetics.CosmeticProfile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -13,7 +13,7 @@ public final class PlayerProfile {
     @SerializedName(value = "customAchievementNames", alternate = "pdfAchievementNames")
     private boolean customAchievementNames;
     private AchievementProfile achievements = new AchievementProfile();
-    private CosmeticProfile cosmetics = new CosmeticProfile();
+    private JsonObject cosmetics = new JsonObject();
 
     public @Nullable String name() {
         return name;
@@ -27,8 +27,12 @@ public final class PlayerProfile {
         this.xp = Math.max(0, xp);
     }
 
-    public @NotNull CosmeticProfile cosmetics() {
+    public @NotNull JsonObject cosmetics() {
         return cosmetics;
+    }
+
+    public void setCosmetics(@NotNull JsonObject cosmetics) {
+        this.cosmetics = cosmetics;
     }
 
     public @NotNull AchievementProfile achievements() {
@@ -54,7 +58,7 @@ public final class PlayerProfile {
         if (achievements == null) achievements = new AchievementProfile();
         achievements.normalize();
         if (cosmetics == null) {
-            cosmetics = new CosmeticProfile();
+            cosmetics = new JsonObject();
         }
     }
 }

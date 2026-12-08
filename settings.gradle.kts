@@ -14,6 +14,7 @@ rootProject.name = "KatzeGames"
 
 include(":loader")
 include(":core")
+include(":lobby")
 include(":forcebattle")
 include(":allitems")
 include(":deathswap")

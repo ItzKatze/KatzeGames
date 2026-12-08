@@ -1,4 +1,4 @@
-package gg.itzkatze.katze.commands;
+package gg.itzkatze.katze.lobby.commands;
 
 import gg.itzkatze.katze.commands.framework.CallerType;
 import gg.itzkatze.katze.commands.framework.CommandCaller;

@@ -1,8 +1,10 @@
-package gg.itzkatze.katze.game;
+package gg.itzkatze.katze.lobby;
 
 import gg.itzkatze.katze.challenges.ChallengeManager;
+import gg.itzkatze.katze.game.GameWorldListener;
 import gg.itzkatze.katze.game.entry.GameEntryService;
-import gg.itzkatze.katze.lobby.LobbyManager;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
+import gg.itzkatze.katze.player.KatzePlayer;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -31,10 +33,13 @@ class LimboRespawnTest {
                     case "getWorld" -> limbo;
                     default -> throw new AssertionError(method.getName());
                 });
-        Field spawnField = LobbyManager.class.getDeclaredField("fallbackSpawn");
-        spawnField.setAccessible(true);
-        Object oldSpawn = spawnField.get(null);
-        spawnField.set(null, new Location(limbo, 1, 190, 2));
+        LobbyService.install(new LobbyService.Handler() {
+            @Override public void ensureLobby() {}
+            @Override public Location getSpawn() { return new Location(limbo, 1, 190, 2); }
+            @Override public boolean isActive() { return false; }
+            @Override public void onPlayerJoin(KatzePlayer player) {}
+            @Override public void onGameStart() {}
+        });
         Field startedField = ChallengeManager.class.getDeclaredField("gameStarted");
         startedField.setAccessible(true);
         boolean oldStarted = startedField.getBoolean(null);
@@ -49,7 +54,7 @@ class LimboRespawnTest {
         } finally {
             service.reset();
             startedField.setBoolean(null, oldStarted);
-            spawnField.set(null, oldSpawn);
+            LobbyService.install(null);
         }
     }
 }

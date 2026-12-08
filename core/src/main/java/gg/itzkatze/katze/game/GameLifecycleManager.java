@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import gg.itzkatze.katze.level.GameXp;
-import gg.itzkatze.katze.lobby.LobbyManager;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
 import gg.itzkatze.katze.player.KatzePlayer;
 import gg.itzkatze.katze.replay.ReplayService;
 import gg.itzkatze.katze.spectator.SpectatorManager;
@@ -81,7 +81,7 @@ public class GameLifecycleManager implements Listener {
     private static void sendToLobby(@NotNull KatzePlayer player, boolean preserveLobbyPosition) {
         if (player.getPlayer() == null) return;
 
-        LobbyManager.createLobbyIfNeeded();
+        LobbyService.ensureLobby();
         player.getPlayer().getActivePotionEffects().forEach(effect -> player.getPlayer().removePotionEffect(effect.getType()));
         player.getPlayer().setFoodLevel(20);
         player.getPlayer().setHealth(20);
@@ -90,11 +90,11 @@ public class GameLifecycleManager implements Listener {
         player.getPlayer().getInventory().clear();
         SpectatorManager.leaveSpectatorMode(player.getPlayer());
         player.getPlayer().setGameMode(GameMode.ADVENTURE);
-        Location spawn = LobbyManager.getSpawn();
+        Location spawn = LobbyService.getSpawn();
         if (spawn != null && (!preserveLobbyPosition || !spawn.getWorld().equals(player.getPlayer().getWorld()))) {
             player.getPlayer().teleport(spawn);
         }
-        LobbyManager.onPlayerJoin(player);
+        LobbyService.onPlayerJoin(player);
         ChallengeManager.getActiveChallenges().forEach(challenge -> challenge.onLobbyJoin(player));
     }
 
@@ -106,7 +106,7 @@ public class GameLifecycleManager implements Listener {
         ReplayService.get().closeViewers();
         GameXp.begin();
         KatzePlayer.removeOfflinePlayers();
-        LobbyManager.destroyLobby();
+        LobbyService.onGameStart();
         prepareWorlds();
 
         World world = GameWorldManager.getWorld();
@@ -197,7 +197,7 @@ public class GameLifecycleManager implements Listener {
         for (KatzePlayer player : KatzePlayer.getOnlinePlayers()) {
             if (!GameEntryService.get().isRoutingEnabled()) sendToLobby(player, true);
             if (player.getPlayer() != null) {
-                player.getPlayer().setRespawnLocation(LobbyManager.getSpawn(), true);
+                player.getPlayer().setRespawnLocation(LobbyService.getSpawn(), true);
             }
         }
         SpectatorManager.onReset();

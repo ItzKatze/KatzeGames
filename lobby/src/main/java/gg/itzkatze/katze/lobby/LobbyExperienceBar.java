@@ -1,6 +1,5 @@
 package gg.itzkatze.katze.lobby;
 
-import gg.itzkatze.katze.KatzeGames;
 import gg.itzkatze.katze.game.GameWorldManager;
 import gg.itzkatze.katze.level.LevelProgress;
 import gg.itzkatze.katze.level.LevelStore;
@@ -10,6 +9,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.plugin.Plugin;
 
 public final class LobbyExperienceBar implements Listener {
     private final LevelStore levels;
@@ -18,7 +18,7 @@ public final class LobbyExperienceBar implements Listener {
         this.levels = levels;
     }
 
-    public void start(KatzeGames plugin) {
+    public void start(Plugin plugin) {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         levels.addChangeListener(id -> {
             Player player = Bukkit.getPlayer(id);

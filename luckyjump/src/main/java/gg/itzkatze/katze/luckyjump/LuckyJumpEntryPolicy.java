@@ -5,6 +5,7 @@ import gg.itzkatze.katze.game.entry.GameEntryPolicy;
 import gg.itzkatze.katze.game.entry.GameEntryService;
 import gg.itzkatze.katze.game.entry.LeaveReason;
 import gg.itzkatze.katze.game.entry.SavedGamePlayerState;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -63,7 +64,7 @@ final class LuckyJumpEntryPolicy implements GameEntryPolicy {
 
     @Override
     public void beforeLobby(UUID id, LeaveReason reason) {
-        Location lobby = gg.itzkatze.katze.lobby.LobbyManager.getSpawn();
+        Location lobby = LobbyService.getSpawn();
         if (lobby != null) game.authorized.put(id, lobby);
     }
 

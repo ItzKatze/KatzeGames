@@ -9,8 +9,7 @@ import gg.itzkatze.katze.game.GameTimer;
 import gg.itzkatze.katze.game.GameWorldManager;
 import gg.itzkatze.katze.game.entry.GameEntryService;
 import org.bukkit.World;
-import gg.itzkatze.katze.lobby.LobbyManager;
-import gg.itzkatze.katze.lobby.PointsSidebar;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
 import gg.itzkatze.katze.player.KatzePlayer;
 import gg.itzkatze.katze.replay.ReplayService;
 import gg.itzkatze.katze.replay.ReplaySession;
@@ -37,7 +36,11 @@ public class ScoreboardManager {
     private static final String SIDEBAR_OBJECTIVE = "challenge_info";
     private static final Map<KatzePlayer, Scoreboard> SCOREBOARDS = new HashMap<>();
     private static final Map<KatzePlayer, Map<Integer, Component>> LAST_LINES = new HashMap<>();
-    private static final ScoreboardContent LOBBY_CONTENT = new PointsSidebar();
+    private static @Nullable ScoreboardContent lobbyContent;
+
+    public static void setLobbyContent(@NotNull ScoreboardContent content) {
+        lobbyContent = content;
+    }
 
     enum EntrySidebar { GAME, LOBBY, UNCHANGED }
 
@@ -65,7 +68,7 @@ public class ScoreboardManager {
                 EntrySidebar sidebar = entrySidebar(entries, katzePlayer.getUuid(), katzePlayer.getPlayer().getWorld());
                 if (!SettingsManager.isEnabled(GlobalSetting.SHOW_SCOREBOARD)) removeSidebar(katzePlayer);
                 else if (sidebar == EntrySidebar.GAME) updateScoreboard(katzePlayer);
-                else if (sidebar == EntrySidebar.LOBBY && LobbyManager.isActive()) render(katzePlayer, LOBBY_CONTENT);
+                else if (sidebar == EntrySidebar.LOBBY && lobbyContent != null && LobbyService.isActive()) render(katzePlayer, lobbyContent);
                 continue;
             }
             boolean retained = ChallengeManager.isGameStarted() && ChallengeManager.getActiveChallenges().stream()
@@ -75,8 +78,8 @@ public class ScoreboardManager {
 
             if (shouldHaveScoreboard && showScoreboard) {
                 updateScoreboard(katzePlayer);
-            } else if (lobbyDue) {
-                render(katzePlayer, LOBBY_CONTENT);
+            } else if (lobbyDue && lobbyContent != null) {
+                render(katzePlayer, lobbyContent);
             } else if (SCOREBOARDS.containsKey(katzePlayer)) {
                 removeSidebar(katzePlayer);
             }
@@ -88,15 +91,16 @@ public class ScoreboardManager {
         if (player.getPlayer() == null) return;
         GameEntryService entries = GameEntryService.get();
         if (entries.currentRoundId() != null) {
-            if (!LobbyManager.isActive() || !SettingsManager.isEnabled(GlobalSetting.SHOW_SCOREBOARD)
+            if (!LobbyService.isActive() || !SettingsManager.isEnabled(GlobalSetting.SHOW_SCOREBOARD)
                     || entrySidebar(entries, player.getUuid(), player.getPlayer().getWorld()) != EntrySidebar.LOBBY) return;
         } else if (!lobbySidebarDue()) return;
+        if (lobbyContent == null) return;
 
-        render(player, LOBBY_CONTENT);
+        render(player, lobbyContent);
     }
 
     static boolean lobbySidebarDue() {
-        return LobbyManager.isActive() && !ChallengeManager.isGameStarted() && SettingsManager.isEnabled(GlobalSetting.SHOW_SCOREBOARD);
+        return LobbyService.isActive() && !ChallengeManager.isGameStarted() && SettingsManager.isEnabled(GlobalSetting.SHOW_SCOREBOARD);
     }
 
     public static Scoreboard getOrCreateScoreboard(KatzePlayer player) {

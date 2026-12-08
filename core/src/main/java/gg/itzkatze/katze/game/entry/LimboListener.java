@@ -2,7 +2,7 @@ package gg.itzkatze.katze.game.entry;
 
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import gg.itzkatze.katze.game.GameWorldManager;
-import gg.itzkatze.katze.lobby.LobbyManager;
+import gg.itzkatze.katze.lobbyservice.LobbyService;
 import gg.itzkatze.katze.event.TimerStartEvent;
 import gg.itzkatze.katze.replay.ReplayService;
 import gg.itzkatze.katze.text.Texts;
@@ -63,7 +63,7 @@ public final class LimboListener implements Listener {
     public void onInitialSpawn(AsyncPlayerSpawnLocationEvent event) {
         UUID playerId = event.getConnection().getProfile().getId();
         if (playerId != null) previousLocations.put(playerId, event.getSpawnLocation());
-        Location current = LobbyManager.getSpawn();
+        Location current = LobbyService.getSpawn();
         event.setSpawnLocation(current == null ? spawn.clone() : current);
     }
 
