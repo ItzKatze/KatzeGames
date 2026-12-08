@@ -32,21 +32,34 @@ class MobArmyItemsTest {
     }
 
     @Test void configuratorLoreHasWhiteCountsAndGrayHintsWithoutRawMobData() {
-        var lore = MobArmyItems.mobLore(List.of(mob("DROWNED", "trident", 0), mob("DROWNED", "unarmed", -1)), 0, false);
+        var lore = MobArmyItems.mobLore(List.of(mob("DROWNED", "trident", 0), mob("DROWNED", "unarmed", -1)), 0, false, 200);
 
-        assertEquals(5, lore.size());
+        assertEquals(6, lore.size());
         assertEquals(KatzeColor.WHITE, lore.getFirst().color());
         assertEquals(KatzeColor.WHITE, lore.get(1).color());
-        assertEquals(Component.empty().color(KatzeColor.WHITE).decoration(TextDecoration.ITALIC, false), lore.get(2));
-        assertEquals(KatzeColor.LIGHT_GRAY, lore.get(3).color());
+        assertEquals("katze.mobarmy.gui.cap", ((TranslatableComponent) lore.get(2)).key());
+        assertEquals(Component.empty().color(KatzeColor.WHITE).decoration(TextDecoration.ITALIC, false), lore.get(3));
         assertEquals(KatzeColor.LIGHT_GRAY, lore.get(4).color());
+        assertEquals(KatzeColor.LIGHT_GRAY, lore.get(5).color());
         lore.forEach(line -> assertEquals(TextDecoration.State.FALSE, line.decoration(TextDecoration.ITALIC)));
     }
 
-    @Test void detailsLoreShowsOnlyTheCombinedCollectedCount() {
-        var lore = MobArmyItems.mobLore(List.of(mob("DROWNED", "trident", 0), mob("DROWNED", "unarmed", -1)), -1, true);
-        assertEquals(1, lore.size());
+    @Test void detailsLoreShowsTheCollectedCountAndTheCap() {
+        var lore = MobArmyItems.mobLore(List.of(mob("DROWNED", "trident", 0), mob("DROWNED", "unarmed", -1)), -1, true, 200);
+
+        assertEquals(2, lore.size());
         assertEquals(KatzeColor.WHITE, lore.getFirst().color());
+        assertEquals("katze.mobarmy.collected", ((TranslatableComponent) lore.getFirst()).key());
+        assertEquals("katze.mobarmy.gui.cap", ((TranslatableComponent) lore.get(1)).key());
+    }
+
+    @Test void mobLoreCapLineMarksUncappedAndDisabled() {
+        var mobs = List.of(mob("DROWNED", "trident", -1));
+
+        assertEquals("katze.mobarmy.gui.uncapped",
+                ((TranslatableComponent) MobArmyItems.mobLore(mobs, -1, true, MobLimitTable.UNLIMITED).get(1)).key());
+        assertEquals("katze.mobarmy.gui.disabled",
+                ((TranslatableComponent) MobArmyItems.mobLore(mobs, -1, true, 0).get(1)).key());
     }
 
     @Test void capLoreShowsCollectedAgainstCapWithContext() {

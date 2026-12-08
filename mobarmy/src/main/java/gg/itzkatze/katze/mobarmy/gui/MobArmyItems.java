@@ -45,19 +45,22 @@ public final class MobArmyItems {
         return Component.translatable("entity.minecraft." + mob.type().toLowerCase(Locale.ROOT));
     }
 
-    public static ItemStack mobItem(List<MobArmyMatch.CapturedMob> mobs, int wave, boolean details) {
+    public static ItemStack mobItem(List<MobArmyMatch.CapturedMob> mobs, int wave, boolean details, int cap) {
         MobArmyMatch.CapturedMob mob = mobs.getFirst();
         Material material = Material.matchMaterial(mob.type() + "_SPAWN_EGG");
         if (material == null) material = Material.PAPER;
-        return item(material, name(mob), mobLore(mobs, wave, details));
+        return item(material, name(mob), mobLore(mobs, wave, details, cap));
     }
 
-    public static List<Component> mobLore(List<MobArmyMatch.CapturedMob> mobs, int wave, boolean details) {
+    public static List<Component> mobLore(List<MobArmyMatch.CapturedMob> mobs, int wave, boolean details, int cap) {
         List<Component> lore = new ArrayList<>();
         if (details) lore.add(Component.translatable("katze.mobarmy.collected", TextArg.number("count", mobs.size())));
         else {
             lore.add(Component.translatable("katze.mobarmy.gui.assigned", TextArg.number("count", mobs.stream().filter(entry -> entry.wave() == wave).count())));
             lore.add(Component.translatable("katze.mobarmy.gui.available", TextArg.number("count", mobs.stream().filter(entry -> entry.wave() == -1).count())));
+        }
+        lore.addAll(limitLore(cap, mobs.size()));
+        if (!details) {
             lore.add(Component.empty());
             lore.add(Component.translatable("katze.mobarmy.gui.add").color(KatzeColor.LIGHT_GRAY));
             lore.add(Component.translatable("katze.mobarmy.gui.remove").color(KatzeColor.LIGHT_GRAY));

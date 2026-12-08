@@ -5,6 +5,7 @@ import gg.itzkatze.katze.mobarmy.MobArmyMatch;
 import gg.itzkatze.katze.player.KatzePlayer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.entity.EntityType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,8 +36,9 @@ public final class WaveConfigureGUI extends MobArmyMenu {
         int start = page * 36;
         for (int i = start; i < Math.min(types.size(), start + 36); i++) {
             Map.Entry<String, List<MobArmyMatch.CapturedMob>> type = types.get(i);
+            int cap = game.mobCap(EntityType.valueOf(type.getKey()));
             set(MobArmyItems.button(
-                    9 + i - start, MobArmyItems.mobItem(type.getValue(), wave, details), (event, player) -> {
+                    9 + i - start, MobArmyItems.mobItem(type.getValue(), wave, details, cap), (event, player) -> {
                         if (!details && editing(player) && (event.isLeftClick() || event.isRightClick())) {
                             game.allocate(side, type.getKey(), wave, event.isLeftClick(), event.isShiftClick() ? 10 : 1);
                         }

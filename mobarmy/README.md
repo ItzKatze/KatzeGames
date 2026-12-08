@@ -17,7 +17,7 @@ Collect an army, send it against your opponents, and finish their waves in the *
 |-------------------|--------------------------------------|
 | Left-click a mob  | Add one to the selected wave.        |
 | Right-click a mob | Remove one from the selected wave.   |
-| Hover a mob       | Check assigned and available counts. |
+| Hover a mob       | Check assigned, available, and cap counts. |
 | Back button       | Return to the three-wave overview.   |
 | Ready button      | Mark your team ready or undo it.     |
 
