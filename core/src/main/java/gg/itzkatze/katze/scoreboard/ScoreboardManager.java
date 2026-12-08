@@ -18,6 +18,7 @@ import gg.itzkatze.katze.spectator.SpectatorManager;
 import gg.itzkatze.katze.util.KatzeColor;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -166,7 +167,7 @@ public class ScoreboardManager {
         // Add lines from top to bottom (scoreboard shows from bottom to top)
         int lineNumber = 15;
         int pageSize = 13;
-        int pages = Math.max(1, (lines.length + pageSize - 1) / pageSize);
+        int pages = pageCount(lines, pageSize);
         int start = Math.floorMod(System.currentTimeMillis() / 5000, pages) * pageSize;
         for (int i = start; i < Math.min(lines.length, start + pageSize) && lineNumber > 2; i++) {
             if (lines[i] != null && !lines[i].equals(Component.empty())) {
@@ -209,6 +210,17 @@ public class ScoreboardManager {
         if (sidebar != null) {
             sidebar.unregister();
         }
+    }
+
+    static int pageCount(Component[] lines, int pageSize) {
+        int end = lines.length;
+        while (end > 0 && isPadding(lines[end - 1])) end--;
+        return Math.max(1, (end + pageSize - 1) / pageSize);
+    }
+
+    private static boolean isPadding(Component line) {
+        if (line == null || line.equals(Component.empty())) return true;
+        return line instanceof TextComponent text && text.children().isEmpty() && text.content().isBlank();
     }
 
     private static Component styleTitle(Component title) {
