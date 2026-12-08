@@ -4,6 +4,7 @@ import gg.itzkatze.katze.KatzeGames;
 import gg.itzkatze.katze.challenges.ChallengeManager;
 import gg.itzkatze.katze.challenges.ChallengeType;
 import gg.itzkatze.katze.game.GameTimer;
+import gg.itzkatze.katze.game.GameWorldManager;
 import gg.itzkatze.katze.game.entry.GameEntryService;
 import gg.itzkatze.katze.game.SessionPersistence;
 import gg.itzkatze.katze.mobarmy.gui.BackpackGUI;
@@ -27,6 +28,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Mob;
@@ -291,9 +293,22 @@ public final class MobArmyGame {
             );
             online(side, player -> new WavesGUI(this, side).open(KatzePlayer.adapt(player)));
         }
+        teleportCollectionSpectators();
         KatzeGames.getTimer().start();
         audience.refresh(match);
         dirty();
+    }
+
+    void teleportCollectionSpectators() {
+        if (match == null) return;
+        World collection = GameWorldManager.getWorld();
+        if (collection == null) return;
+        Location roof = arena.roof(0);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!collection.getKey().equals(player.getWorld().getKey())) continue;
+            var side = match.side(player.getUniqueId());
+            if (SpectatorManager.isSpectator(player.getUniqueId()) || side == null || side.finished) player.teleport(roof);
+        }
     }
 
     public void ready(MobArmyMatch.Side side) {

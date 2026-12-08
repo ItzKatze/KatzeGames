@@ -48,6 +48,9 @@ final class MobArmyEntryPolicy implements GameEntryPolicy {
     }
 
     @Override public List<Location> spectatorTargets() {
+        if (game.match != null && game.match.phase == MobArmyMatch.Phase.CONFIGURATION && game.arena.ready(0)) {
+            return List.of(game.arena.roof(0));
+        }
         return game.watchTargets().stream().map(Player::getLocation).toList();
     }
 }

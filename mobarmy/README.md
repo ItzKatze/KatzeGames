@@ -24,6 +24,7 @@ Collect an army, send it against your opponents, and finish their waves in the *
 - Each collected mob can enter **one wave only**; you may leave mobs unused.
 - Teammates can edit together. Changing waves makes your team unready again.
 - Combat starts when **every team is ready**; one teammate can ready the whole team.
+- While waves are being built, **spectators gather on the arena roof**.
 
 ## 3. Beat the opposing armies
 
