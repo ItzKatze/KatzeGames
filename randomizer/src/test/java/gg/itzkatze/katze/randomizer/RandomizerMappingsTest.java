@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -76,6 +77,21 @@ class RandomizerMappingsTest {
         RandomizerMappings mappings = new RandomizerMappings(List.of(Material.COAL, Material.DIAMOND));
         assertEquals(Material.DIAMOND, mappings.replace(null, Material.COAL, () -> {}));
         assertEquals(Material.COAL, mappings.replace(null, Material.DIAMOND, () -> {}));
+    }
+
+    @Test void blacklistedItemsAreNeverChosenAsReplacements() {
+        RandomizerMappings mappings = new RandomizerMappings(
+                List.of(Material.ENCHANTED_GOLDEN_APPLE, Material.DIAMOND), Set.of(Material.ENCHANTED_GOLDEN_APPLE));
+        assertEquals(Material.DIAMOND, mappings.replace(null, Material.COAL, () -> {}));
+    }
+
+    @Test void persistedMappingsPointingAtBlacklistedItemsAreDroppedOnLoad() {
+        RandomizerMappings.SaveData data = new RandomizerMappings.SaveData();
+        data.itemMappings.put("COAL", "ENCHANTED_GOLDEN_APPLE");
+        RandomizerMappings mappings = new RandomizerMappings(
+                List.of(Material.DIAMOND), Set.of(Material.ENCHANTED_GOLDEN_APPLE));
+        mappings.load(data);
+        assertEquals(Material.DIAMOND, mappings.replace(null, Material.COAL, () -> {}));
     }
 
     private Material replace(RandomizerMappings mappings, String owner, Material source) {

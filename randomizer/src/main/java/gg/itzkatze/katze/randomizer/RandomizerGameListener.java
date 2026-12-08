@@ -92,15 +92,19 @@ public class RandomizerGameListener implements Listener {
     }
 
     public RandomizerGameListener() {
-        this(buildItemPool());
+        this(buildItemPool(), RandomizerBlacklist.load(), ItemStack::new);
     }
 
     RandomizerGameListener(List<Material> itemPool) {
-        this(itemPool, ItemStack::new);
+        this(itemPool, Set.of(), ItemStack::new);
     }
 
     RandomizerGameListener(List<Material> itemPool, BiFunction<Material, Integer, ItemStack> itemFactory) {
-        mappings = new RandomizerMappings(itemPool);
+        this(itemPool, Set.of(), itemFactory);
+    }
+
+    RandomizerGameListener(List<Material> itemPool, Set<Material> blacklist, BiFunction<Material, Integer, ItemStack> itemFactory) {
+        mappings = new RandomizerMappings(itemPool, blacklist);
         this.itemFactory = itemFactory;
     }
 

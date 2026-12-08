@@ -7,16 +7,23 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 final class RandomizerMappings {
 
     private final List<Material> itemPool;
+    private final Set<Material> blacklist;
     private final Random random = new Random();
     private final Map<Material, Material> shared = new EnumMap<>(Material.class);
     private final Map<String, Map<Material, Material>> scoped = new HashMap<>();
 
     RandomizerMappings(List<Material> itemPool) {
-        this.itemPool = List.copyOf(itemPool);
+        this(itemPool, Set.of());
+    }
+
+    RandomizerMappings(List<Material> itemPool, Set<Material> blacklist) {
+        this.itemPool = itemPool.stream().filter(material -> !blacklist.contains(material)).toList();
+        this.blacklist = Set.copyOf(blacklist);
     }
 
     Material replace(String owner, Material source, Runnable onCreated) {
@@ -74,7 +81,7 @@ final class RandomizerMappings {
         source.forEach((key, value) -> {
             Material original = Material.matchMaterial(key);
             Material replacement = Material.matchMaterial(value);
-            if (original != null && replacement != null) target.put(original, replacement);
+            if (original != null && replacement != null && !blacklist.contains(replacement)) target.put(original, replacement);
         });
     }
 

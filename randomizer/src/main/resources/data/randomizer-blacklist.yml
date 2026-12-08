@@ -1,0 +1,8 @@
+# Items that can never appear as a randomizer replacement.
+# Add Bukkit Material names, one per line under "blacklist:", for example:
+#
+# blacklist:
+#   - ENCHANTED_GOLDEN_APPLE
+#
+# Unknown names are ignored. Changes apply after a server restart.
+blacklist: []
