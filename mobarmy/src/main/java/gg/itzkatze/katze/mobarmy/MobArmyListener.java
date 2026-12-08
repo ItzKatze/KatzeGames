@@ -54,6 +54,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -80,6 +81,9 @@ final class MobArmyListener implements Listener {
             CreatureSpawnEvent.SpawnReason.DISPENSE_EGG, CreatureSpawnEvent.SpawnReason.BUILD_IRONGOLEM,
             CreatureSpawnEvent.SpawnReason.BUILD_COPPERGOLEM, CreatureSpawnEvent.SpawnReason.BUILD_SNOWMAN,
             CreatureSpawnEvent.SpawnReason.BUILD_WITHER, CreatureSpawnEvent.SpawnReason.BREEDING, CreatureSpawnEvent.SpawnReason.BUCKET);
+    private static final Set<Material> MOB_BUCKETS = Set.of(Material.AXOLOTL_BUCKET, Material.COD_BUCKET,
+            Material.PUFFERFISH_BUCKET, Material.SALMON_BUCKET, Material.SULFUR_CUBE_BUCKET,
+            Material.TADPOLE_BUCKET, Material.TROPICAL_FISH_BUCKET);
 
     private final MobArmyGame game;
     private final Map<UUID, MobArmyMatch.CapturedMob> lethal = new HashMap<>();
@@ -464,6 +468,12 @@ final class MobArmyListener implements Listener {
     public void bucket(PlayerBucketFillEvent event) {
         if (!game.protectedPhase()) return;
         if (!canBuild(event.getPlayer(), event.getBlock()) || !game.arena.placed(game.side(event.getPlayer().getUniqueId()), event.getBlock())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void bucketEntity(PlayerBucketEntityEvent event) {
+        if (game.match == null || !game.arena.owns(event.getEntity().getWorld())) return;
+        if (MOB_BUCKETS.contains(event.getEntityBucket().getType())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

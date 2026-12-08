@@ -1,17 +1,25 @@
 package gg.itzkatze.katze.mobarmy;
 
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityCombustByBlockEvent;
 import org.bukkit.event.entity.EntityCombustEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent.Cause;
 import org.bukkit.event.entity.EntityTransformEvent;
 import org.bukkit.event.entity.EntityTransformEvent.TransformReason;
+import org.bukkit.event.player.PlayerBucketEntityEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -98,5 +106,42 @@ class MobArmyArenaListenerTest {
         var lava = new EntityCombustByBlockEvent(null, mob, 8f);
         listener.daylight(lava);
         assertFalse(lava.isCancelled());
+    }
+
+    @Test void scoopingMobsWithBucketsIsBlockedInsideTheArenaButReleasingStaysAllowed() {
+        MobArmyGame game = new MobArmy().game;
+        game.match = new MobArmyMatch();
+        MobArmyListener listener = new MobArmyListener(game);
+        NamespacedKey arena = MobArmyArena.worldKey(0);
+        NamespacedKey outside = new NamespacedKey("katzegames", "lobby");
+
+        for (Material material : List.of(Material.TADPOLE_BUCKET, Material.SULFUR_CUBE_BUCKET,
+                Material.AXOLOTL_BUCKET, Material.TROPICAL_FISH_BUCKET)) {
+            assertTrue(bucketEvent(listener, arena, material).isCancelled(), material.name());
+        }
+        assertFalse(bucketEvent(listener, outside, Material.TADPOLE_BUCKET).isCancelled());
+        assertFalse(bucketEvent(listener, arena, Material.WATER_BUCKET).isCancelled());
+    }
+
+    private static PlayerBucketEntityEvent bucketEvent(MobArmyListener listener, NamespacedKey worldKey, Material result) {
+        World world = proxy(World.class, Map.of("getKey", worldKey));
+        Entity entity = proxy(Entity.class, Map.of("getWorld", world));
+        PlayerBucketEntityEvent event = new PlayerBucketEntityEvent(
+                proxy(Player.class, Map.of()), entity, bucket(Material.WATER_BUCKET), bucket(result), EquipmentSlot.HAND);
+        listener.bucketEntity(event);
+        return event;
+    }
+
+    private static ItemStack bucket(Material material) {
+        return new ItemStack() {
+            @Override public Material getType() { return material; }
+        };
+    }
+
+    private static <T> T proxy(Class<T> type, Map<String, Object> values) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (instance, method, arguments) -> {
+            if (values.containsKey(method.getName())) return values.get(method.getName());
+            throw new AssertionError(method.getName());
+        }));
     }
 }
