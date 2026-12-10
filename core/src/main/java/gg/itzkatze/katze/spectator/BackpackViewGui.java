@@ -13,6 +13,7 @@ import org.bukkit.Material;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
@@ -20,9 +21,7 @@ import java.util.UUID;
 public class BackpackViewGui extends KatzeGUI implements SpectatorView {
 
     static final int PAGE_SIZE = 45;
-    private static final int PREVIOUS_SLOT = 45;
-    private static final int BACK_SLOT = 49;
-    private static final int NEXT_SLOT = 53;
+    private static final int NAVIGATION_ROW = 9;
 
     private final UUID targetId;
     private final String targetName;
@@ -31,17 +30,24 @@ public class BackpackViewGui extends KatzeGUI implements SpectatorView {
     private int page;
 
     public BackpackViewGui(@NotNull KatzePlayer target) {
-        super(Component.translatable("katze.spectator.backpack.title", TextArg.text("name", target.getName())), 54);
+        super(Component.translatable("katze.spectator.backpack.title", TextArg.text("name", target.getName())),
+                windowSize(target.getBackpackContents()));
         this.targetId = target.getUuid();
         this.targetName = target.getName();
         replay = null;
     }
 
     public BackpackViewGui(@NotNull ReplaySession replay, @NotNull UUID targetId, @NotNull String targetName) {
-        super(Component.translatable("katze.spectator.backpack.title", TextArg.text("name", targetName)), 54);
+        super(Component.translatable("katze.spectator.backpack.title", TextArg.text("name", targetName)),
+                windowSize(replay.backpack(targetId)));
         this.targetId = targetId;
         this.targetName = targetName;
         this.replay = replay;
+    }
+
+    private static int windowSize(@Nullable List<ItemStack> contents) {
+        int shown = contents == null ? 0 : Math.min(contents.size(), PAGE_SIZE);
+        return Math.max(1, Math.ceilDiv(shown, 9)) * 9 + NAVIGATION_ROW;
     }
 
     @Override
@@ -56,12 +62,13 @@ public class BackpackViewGui extends KatzeGUI implements SpectatorView {
 
     @Override
     public void setItems(KatzePlayer viewer) {
-        fill(ItemStackCreator.fillerItem(), PAGE_SIZE, size - 1, true);
-        for (int slot = 0; slot < PAGE_SIZE; slot++) {
+        int navigationStart = size - NAVIGATION_ROW;
+        fill(ItemStackCreator.fillerItem(), navigationStart, size - 1, true);
+        for (int slot = 0; slot < navigationStart; slot++) {
             set(entry(slot));
         }
-        set(arrow(PREVIOUS_SLOT, "spectatorMenu.previous_page", -1));
-        set(arrow(NEXT_SLOT, "spectatorMenu.next_page", 1));
+        set(arrow(navigationStart, "spectatorMenu.previous_page", -1));
+        set(arrow(navigationStart + 8, "spectatorMenu.next_page", 1));
         set(backButton());
     }
 
@@ -118,7 +125,7 @@ public class BackpackViewGui extends KatzeGUI implements SpectatorView {
     }
 
     private @NotNull GUIClickableItem backButton() {
-        return new GUIClickableItem(BACK_SLOT) {
+        return new GUIClickableItem(size - 5) {
             @Override
             public void run(InventoryClickEvent event, KatzePlayer viewer) {
                 if (replay != null) { new PlayerViewGui(replay, targetId, targetName).open(viewer); return; }
